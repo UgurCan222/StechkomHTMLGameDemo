@@ -1,7 +1,7 @@
 import {clamp} from './sim.js'
 export function controls(canvas,touch,prefs,onPause){
   const keys=new Set(),trigger=new Set()
-  let crouch=0,horiz=0,vert=0,enabled=false,drag=false,pending=false
+  let map=false,crouch=0,horiz=0,vert=0,enabled=false,drag=false,pending=false
   let yaw=-.11,pitch=-.035,swayX=0,swayY=0
   function look(dx,dy){
     const scale=.00205*prefs.sensitivity*(keys.has('aim')?.56:1)*(touch?1.82:1)
@@ -10,6 +10,7 @@ export function controls(canvas,touch,prefs,onPause){
   }
   function clear(){keys.clear();trigger.clear();horiz=vert=0;drag=false}
   function press(k){
+    if(k==='KeyM')map=!map
     if(k==='KeyC')crouch=1-crouch
     if(k.startsWith('Shift')||k==='Space')crouch=0
     keys.add(k);trigger.add(k)
@@ -89,9 +90,9 @@ export function controls(canvas,touch,prefs,onPause){
     pitch=clamp(pitch+dt*1.4*(held('ArrowUp')-held('ArrowDown')),-1.39,1.39)
     swayX*=Math.exp(-dt*12);swayY*=Math.exp(-dt*12)
     const tap=once('fire')
-    return {tap,crouch,throwing:once('throw'),arc:held('KeyG'),toggle:once('KeyV'),ping:once('KeyQ'),mx:horiz+held('KeyD')-held('KeyA'),mz:vert+held('KeyS')-held('KeyW'),yaw,pitch,
+    return {tap,map,next:once("KeyN"),crouch,throwing:once('throw'),arc:held('KeyG'),toggle:once('KeyV'),ping:once('KeyQ'),mx:horiz+held('KeyD')-held('KeyA'),mz:vert+held('KeyS')-held('KeyW'),yaw,pitch,
       aim:held('aim'),fire:!held('KeyG')&&(tap||held('fire')),run:held('ShiftLeft')||held('ShiftRight')||Math.hypot(horiz,vert)>.9,
       jump:once('Space'),use:once('KeyE'),heal:once('KeyH'),reload:once('KeyR'),swayX,swayY}
   }
-  return {read,disable,enable(){enabled=true;lock()},reset(){clear();crouch=0;yaw=-.11;pitch=-.035},recoil(aim){pitch=Math.min(1.38,pitch+(aim?.0025:.005));yaw+=(Math.random()-.5)*.004}}
+  return {read,disable,enable(){enabled=true;lock()},face(y,a=-.055){yaw=y;pitch=a},reset(){clear();map=false;crouch=0;yaw=-.11;pitch=-.035},recoil(aim){pitch=Math.min(1.38,pitch+(aim?.0025:.005));yaw+=(Math.random()-.5)*.004}}
 }

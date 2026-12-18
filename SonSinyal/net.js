@@ -5,7 +5,7 @@ const notFound = 'Oda bulunamadı. Kodu ve oyunun açık olduğunu kontrol et.';
 const lostHost = 'Odayı kuran oyuncuyla bağlantı kesildi.';
 const failed = 'Bağlantı kurulamadı. İnternetini kontrol edip yeniden dene.';
 const localOnly = 'Bu kod yerel sunucuya ait. Odayı kuran kişinin oyun adresini aç.';
-const protocol = 'stech-island-v2';
+const protocol = 'stech-island-v3';
 const encoder = new TextEncoder();
 
 function randomId(count) {

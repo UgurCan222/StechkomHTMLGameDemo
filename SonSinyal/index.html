@@ -2,11 +2,11 @@
 <html lang="tr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Son Sinyal • Stechkom Software</title>
-<meta name="description" content="Üç telsizi çalıştır, adadan sağ çık. Tek başına veya bir arkadaşınla tarayıcıda oynayabileceğin birinci şahıs hayatta kalma oyunu.">
+<meta name="description" content="Sonsuz düşman dalgalarına karşı adada diren. Botları ve zırhlıları ele geçir. Tek başına veya bir arkadaşınla tarayıcıda oynayabileceğin birinci şahıs hayatta kalma oyunu.">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/lagoon.png" as="image">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<link rel="stylesheet" href="style.css?v=3">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./game.js":"./game.js?v=3","./input.js":"./input.js?v=3","./world.js":"./world.js?v=3","./atlas.js":"./atlas.js?v=3","./audio.js":"./audio.js?v=3","./net.js":"./net.js?v=3","./hud.js":"./hud.js?v=3","./vehicles.js":"./vehicles.js?v=3","./sim.js":"./sim.js?v=3","./director.js":"./director.js?v=3","./fleet.js":"./fleet.js?v=3","./props.js":"./props.js?v=3"}}</script>
 </head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2c0-3 3-5 7-5s7 2 7 5v2M16 4q6 3 0 6m2 4q4 1 4 6"/></symbol>
@@ -25,15 +25,15 @@
 <canvas id="screen" aria-label="Ada"></canvas>
 <div id="hud">
 <div id="hurt"></div><div id="bearing"></div><div id="hit"></div><div id="reticle"><i></i><i></i><i></i><i></i></div>
-<div id="mission"><div id="stage"></div><b id="goal"></b><small id="mate"></small></div>
+<div id="mission"><div id="stage"></div><b id="goal"></b><div class="wavebar"><i id="meter"></i></div><small id="mate"></small></div>
 <canvas id="radar" width="320" height="320"></canvas>
-<div id="waypoints"></div>
+<div id="waypoints"></div><div id="atlas" hidden><div><header>KARANLIK KOY <small>M &nbsp; / &nbsp; KAPAT</small></header><canvas id="chart" width="760" height="760"></canvas><footer>Z &nbsp; Zırhlı &nbsp; · &nbsp; B &nbsp; Bot &nbsp; · &nbsp; H &nbsp; Helikopter</footer></div></div>
 <div id="notice" role="status"></div><div id="prompt"></div>
 <div id="vitals"><div id="gear"></div><div class="line"><svg><use href="#i-cross"/></svg><b id="hp">100</b><span id="kits"></span></div><div class="bar"><i id="hpBar"></i></div><div class="bar small"><i id="stBar"></i></div></div>
 <div id="mag"><small id="firemode">M4A1 · OTOMATİK</small><div><b id="ammo">30</b> <span id="stock">120</span></div><div id="ticks"></div></div>
 <div id="help"></div><div id="down"></div>
 <div id="touch">
-<div id="stick"><i></i></div>
+<button data-key="KeyM" aria-label="Harita">M</button><div id="stick"><i></i></div>
 <button data-key="fire"><svg><use href="#i-aim"/></svg></button><button data-key="aim">ADS</button>
 <button data-key="KeyR"><svg><use href="#i-sync"/></svg></button><button data-key="KeyE">E</button><button data-key="Space">↑</button>
 <button data-key="KeyG">G</button><button data-key="KeyC">C</button><button data-key="KeyH">+</button>
@@ -43,7 +43,7 @@
 <div id="cover"><div id="art"></div><div id="shade"></div><canvas id="dust"></canvas>
 <div id="studio"><svg viewBox="0 0 46 36"><path fill="currentColor" stroke="none" d="M0 32 18 1h9L9 32Zm13 0L30 3l5 8-12 21Zm14 0 10-17 5 8-5 9Z"/></svg>STECHKOM<span>SOFTWARE</span></div>
 <div id="menu"><h1 aria-label="Son Sinyal"><span>SON</span><span>SİNYAL</span></h1>
-<div id="menuItems">
+<div id="survival">SONSUZ DALGALAR <span id="best"></span></div><div id="menuItems">
 <button class="action primary" id="solo"><svg><use href="#i-play"/></svg>TEK OYUNCU</button>
 <button class="action" id="multi"><svg><use href="#i-team"/></svg>İKİ OYUNCU</button>
 <div class="row"><button id="settings"><svg><use href="#i-gear"/></svg>AYARLAR</button><button id="keys"><svg><use href="#i-key"/></svg>KONTROLLER</button></div></div></div>
@@ -52,4 +52,4 @@
 <nav><button id="sound" title="Ses" aria-label="Ses"><svg><use href="#i-audio"/></svg></button><button id="full" title="Tam ekran" aria-label="Tam ekran"><svg><use href="#i-full"/></svg></button></nav>
 <div id="overlay" hidden><section id="panel"></section></div>
 <noscript>Oyunu açmak için JavaScript’i etkinleştir.</noscript>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js?v=3"></script></body></html>

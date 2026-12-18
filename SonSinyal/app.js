@@ -43,6 +43,12 @@ function paintTitle(){
   glow(0)
 }
 paintTitle()
+function best(){
+  let level=0
+  try{level=Number(localStorage.sonSinyalWave)}catch{}
+  $('best').textContent=level>0?'REKOR  '+level:''
+}
+best()
 document.addEventListener('pointerdown',e=>{
   audio.unlock()
   if(e.target.closest('button')&&!e.target.closest('#touch'))audio.fx('click')
@@ -68,13 +74,13 @@ function message(title,text,fn){
 function hide(){page='';overlay.hidden=true;panel.innerHTML=''}
 function menu(){
   ticket++;game?.stop();net.close();role='';peerReady=false
-  hide();$('game').hidden=true;cover.hidden=nav.hidden=false
+  best();hide();$('game').hidden=true;cover.hidden=nav.hidden=false
   if(location.hash)history.replaceState({},'',location.pathname+location.search)
 }
 function back(){if(game?.playing)pause();else menu()}
 function keys(){
-  const list=[['Hareket','W A S D'],['Koş / Zıpla','Shift / Boşluk'],['Ateş / Nişan','Sol / Sağ tık'],['Şarjör / Atış modu','R / V'],['Çömel / Ayağa kalk','C'],['Bomba nişan al / Fırlat','G bas / bırak'],['Konum işaretle','Q'],['Telsiz / İkmal / Canlandır','E'],['İlk yardım','H'],['Menü','Esc']]
-  show('keys','KONTROLLER','<p>Telsizlere yaklaş ve E ile aç. Turuncu sandıklardan cephane ve ilk yardım al. Son sinyalden sonra kıyıda helikopteri bekle.</p><div>'+list.map(([k,v])=>'<div class="key">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(touch?'<p>Soldaki çubukla yürü, sağda sürükleyerek bak. ADS nişan alır, + iyileştirir. G ile bombayı hedefleyip bırak, C ile çömel.</p>':''))
+  const list=[['Hareket','W A S D'],['Koş / Zıpla','Shift / Boşluk'],['Ateş / Nişan','Sol / Sağ tık'],['Şarjör / Atış modu','R / V'],['Çömel / Ayağa kalk','C'],['Bomba nişan al / Fırlat','G bas / bırak'],['Konum işaretle','Q'],['Ele geçir / Bin / İn','E'],['Sür / Hızlan','WASD / Shift'],['Aracın önüne bak','Boşluk'],['Karakol / İkmal / Canlandır','E'],['Harita','M'],['Molayı bitir','N'],['İlk yardım','H'],['Menü','Esc']]
+  show('keys','KONTROLLER','<p>Dalgalar gittikçe kalabalıklaşır. Bot ve zırhlıları ele geçirmek için yanlarına git ve E’ye bas. Ateş ederek durdurduğun araçları da alabilirsin. İlk binen sürer, ikinci binen ateş eder. Tek başınaysan ikisini de yaparsın.</p><div>'+list.map(([k,v])=>'<div class="key">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(touch?'<p>Soldaki çubukla yürü, sağda sürükleyerek bak. ADS nişan alır, + iyileştirir. G ile bombayı hedefleyip bırak, C ile çömel.</p>':''))
 }
 function settings(){
   show('settings','AYARLAR','<label>Görüntü kalitesi<select id="quality"><option value="high">Yüksek</option><option value="medium">Orta</option><option value="low">Düşük</option></select></label><label>Hassasiyet<input id="sens" type="range" min=".2" max="2.5" step=".05"></label><label>Ses düzeyi<input id="vol" type="range" min="0" max="1" step=".05"></label><button class="sub" id="restore">VARSAYILANA DÖN</button><div class="credits"><a href="assets/gun/CREDITS.txt" target="_blank" rel="noopener">Silah ve eller</a><a href="assets/soldiers/CREDITS.txt" target="_blank" rel="noopener">Askerler</a><a href="assets/world/CREDITS.txt" target="_blank" rel="noopener">Ada</a></div>','BİTTİ')
@@ -97,14 +103,16 @@ function confirmLeave(){
 }
 function resume(){hide();game.resume()}
 function end(s,id){
-  const won=s.outcome==='win'
+  const me=s.players[id]
+  const record=Number($('best').textContent.match(/\d+/)?.[0]||0)
   const time=Math.floor(s.clock/60)+':'+String(Math.floor(s.clock%60)).padStart(2,'0')
-  show('end',won?'KURTULDUN':'GÖREV BAŞARISIZ','<p>'+(won?'Helikopter ekibi kıyıdan aldı. Sinyalin ulaştı.':'Sinyal kesildi. Yeniden denemek için ekibini topla.')+'</p><div class="key">Aktif telsiz<b>'+s.active.filter(Boolean).length+' / 3</b></div><div class="key">Etkisiz hâle getirdiğin düşman<b>'+s.players[id].kills+'</b></div><div class="key">İsabet oranı<b>%'+Math.round(s.players[id].hits/Math.max(s.players[id].shots,1)*100)+'</b></div><div class="key">Kafadan vuruş<b>'+s.players[id].heads+'</b></div><div class="key">Süre<b>'+time+'</b></div>'+(role==='guest'?'<p>Oda sahibinin yeniden başlatması bekleniyor.</p>':main('YENİDEN OYNA','again')),'ANA MENÜ',menu)
+  show('end',s.wave+'. DALGA','<p>'+(s.wave>record?'Yeni dalga rekoru! ':'')+'Sinyal kesildi. Bir sonraki denemende saldırı yönleri değişecek.</p><div class="key">Tamamlanan dalga<b>'+(s.wave-1+(s.rest>0?1:0))+'</b></div><div class="key">Etkisiz hâle getirdiğin düşman<b>'+me.kills+'</b></div><div class="key">Ele geçirdiğin araç<b>'+me.captures+'</b></div><div class="key">İsabet oranı<b>%'+Math.round(me.hits/Math.max(me.shots,1)*100)+'</b></div><div class="key">Kafadan vuruş<b>'+me.heads+'</b></div><div class="key">Hayatta kalma süren<b>'+time+'</b></div>'+(role==='guest'?'<p>Oda sahibinin yeniden başlatması bekleniyor.</p>':main('YENİDEN OYNA','again')),'ANA MENÜ',menu)
+  best()
   if($('again'))$('again').onclick=()=>start(true)
 }
 function multi(){
   role='host'
-  show('multi','İKİ OYUNCU','<p>Bir oda kur ve altı karakterli kodu arkadaşına gönder. Telsizleri birlikte açıp kıyıya dönün.</p>'+main('ODA KUR','host')+btn('KODLA KATIL','join'))
+  show('multi','İKİ OYUNCU','<p>Bir oda kur ve altı karakterli kodu arkadaşına gönder. Aynı bota veya zırhlıya binin. Biriniz sürerken diğeriniz silahı kullansın.</p>'+main('ODA KUR','host')+btn('KODLA KATIL','join'))
   $('host').onclick=()=>connect(true)
   $('join').onclick=()=>join()
 }
@@ -165,7 +173,7 @@ function lobby(){
 async function start(restart=false){
   const t=++ticket
   nav.hidden=true
-  show('loading','KARANLIK KOY','<p>Üç telsizi çalıştır. Kıyıya geri dön ve tahliye helikopterine ulaş.</p><div class="progress"></div><small id="loadingState">ADA VE MODELLER YÜKLENİYOR</small>','')
+  show('loading','KARANLIK KOY','<p>Piyade, zırhlı, bot ve helikopter saldırılarına dayan. Başlangıç kıyısında bir bot var. E ile bin, M ile haritayı aç.</p><div class="progress"></div><small id="loadingState">ADA VE MODELLER YÜKLENİYOR</small>','')
   try{
     const module=await import('./game.js')
     if(t!==ticket)return

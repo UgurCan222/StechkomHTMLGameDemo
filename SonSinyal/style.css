@@ -179,3 +179,30 @@ body.lock #pauseButton{display:none}
  #touch [data-key="KeyH"]{left:6vw;bottom:10%}
  #touch [data-key="KeyC"]{left:calc(6vw + 55px);bottom:10%}
 }
+#survival{display:flex;align-items:center;gap:10px;letter-spacing:.105em;font:.83rem Plex,monospace;color:#ffe5c5;text-shadow:0 1px 6px #010d11;margin:-2.3vh 0 2.35vh;white-space:nowrap}
+#survival:before{content:"";width:25px;height:3px;background:var(--a)}
+#best{color:var(--b);font-size:.75rem;letter-spacing:0}
+#mission{background:linear-gradient(90deg,#031819dd,#0318196b 75%,transparent)}
+.wavebar{margin-top:7px;width:153px;height:3px;background:#e4f8ee33}
+#meter{height:100%;background:var(--a);display:block;transition:width .19s ease-out}
+#atlas{inset:0;z-index:5;background:#020e13ae;display:grid;place-items:center;backdrop-filter:blur(4px)}
+#atlas>div{width:min(80vh,91vw,840px);border:1px solid #c7e5d566;background:#041a1d;box-shadow:0 12px 55px #001419ab}
+#atlas canvas{width:100%;display:block}
+#atlas header,#atlas footer{display:flex;align-items:center;justify-content:space-between;padding:1vh 1.7vh;font:clamp(13px,2.5vh,22px) Barlow,sans-serif;letter-spacing:.09em}
+#atlas footer{font:clamp(10px,1.5vh,15px) Plex,monospace;color:#dbe9df;justify-content:center}
+#atlas small{color:var(--b);font-size:.69rem}
+.poi{--pin:var(--a)}
+.poi i{color:var(--pin);border-color:var(--pin)}
+.poi.armor span{padding:3px 5px;background:linear-gradient(var(--pin),var(--pin)) bottom left/var(--bar) 2px no-repeat,#021817bc}
+#touch [data-key=KeyM]{right:var(--x);bottom:auto;top:calc(var(--radar) + var(--y) + 4px);width:37px;height:37px;z-index:6}
+@media(max-height:570px){
+ #survival{margin:-1vh 0 1vh;font-size:.66rem}
+ #survival:before{width:13px}
+ #best{font-size:.58rem}
+ .wavebar{width:98px}
+}
+@media(max-width:600px){
+ #survival{font-size:.69rem}
+ #best{font-size:.64rem}
+ #atlas small{font-size:.55rem}
+}

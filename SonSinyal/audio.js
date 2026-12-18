@@ -216,6 +216,27 @@ function rotor(n) {
   helicopter.sources[0].playbackRate.setTargetAtTime(.944 + .072 * rotorLevel, ctx.currentTime, .16);
 }
 
+let drive,cycles
+function engine(level,speed,boat=false){
+  if(!ctx)return
+  if(level<=0){if(drive){fadeOut(drive);drive=null}return}
+  if(!drive){
+    let f=0
+    cycles ||= mono(2,(t,rate)=>{
+      f+=950/rate*(noise()-f)
+      const phase=t*tau*43+.12*Math.sin(t*tau*1.5)
+      const swish=.28+.26*Math.sin(phase*.5)
+      return (Math.sin(phase)*.42+Math.sin(phase*2)*.26+Math.sin(phase*3)*.09+f*swish*3)*Math.min(1,t*500,(2-t)*500)
+    })
+    const loop=ctx.createBufferSource()
+    loop.buffer=cycles;loop.loop=true
+    drive={gain:gain(0),sources:[loop]}
+    loop.connect(drive.gain);loop.start()
+  }
+  const rpm=(boat?1.21:.9)+Math.min(1,Math.abs(speed)/21)*1.25
+  drive.gain.gain.setTargetAtTime(level*(boat?.21:.26),ctx.currentTime,.1)
+  drive.sources[0].playbackRate.setTargetAtTime(rpm,ctx.currentTime,.16)
+}
 function clack(time, pitch, level) {
   rustle(2550 * pitch, 1, .27 * level, .105, time);
   rustle(675 * pitch, 1.2, .37 * level, .14, time + .013);
@@ -238,6 +259,10 @@ function score(win) {
 function fx(name) {
   if (!ctx || !volume) return;
   switch (name) {
+    case 'mounted':
+      tone(107,37,.3,.22)
+      rustle(720,.82,.55,.17)
+      break
     case 'boom':
       tone(99,26,.62,1.42,0,.007)
       tone(68,21,.43,1.18,.04,.012)
@@ -355,4 +380,4 @@ function unlock() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 
-export const audio = { unlock, setVolume, ambience, shot, fx, rotor };
+export const audio = { unlock, setVolume, ambience, shot, fx, rotor, engine };

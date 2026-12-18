@@ -351,17 +351,17 @@ function supplyBox(parent,mat){
 }
 export function createProps(scene,heightAt,points,crates){
   floorHeight=heightAt;
-  const colliders=[],lights=[],boxes=[],fuel=[];
+  const colliders=[],lights=[],boxes=[],fuel=[],sites=[];
   const metal=surface('alloy',.23,.63),timber=surface('wood',.03,.87),canvasMat=surface('cloth',.02,.92);
   for(const [i,p] of points.entries()){
     const y=heightAt(p.x,p.z),g=node(scene,p.x,y,p.z),m=new Parts(.73),wood=new Parts(.69),bags=new Parts(1.18);
-    g.rotation.y=i===1?H:0;
+    sites.push(g);g.rotation.y=i===1?H:0;
     function cover(x,z,w,d,h){
       const a=i===1;
       colliders.push({x:p.x+(a?z:x),z:p.z+(a?-x:z),w:a?d:w,d:a?w:d,y:y-.16,h:h+.16});
       groundShade(g,x,z,w*1.55+.61,d*1.55+.61);
     }
-    const towerZ=-3.74,towerHeight=[10,14,17][i];
+    const towerZ=-3.74,towerHeight=[10,14,17,12,8][i%5];
     radioMast(m,towerZ,towerHeight);
     for(let j=0;j<2;j++){
       const point=t=>[t*2.14,3.84-t*1.48-(.61+j*.23)*sin(t*PI),towerZ+t*2.17+.075*j]
@@ -374,13 +374,13 @@ export function createProps(scene,heightAt,points,crates){
     cover(0,0,1.16,.75,1.57);
     m.line(black,[0,.23,-.321],[.26,.033,-1.26],.035);
     m.line(black,[.26,.033,-1.26],[-.103,.033,towerZ+.867],.035);
-    if(i===2){
+    if(i%3===2||i===6||i===10){
       container(m,4.75,-.57);
       cover(4.75,-.57,2.56,6.21,2.58);
-      decal(g,'S • 04','#f2deac',5.33,1.852,2.511,.514,.18);
+      decal(g,'S • '+String(i+1).padStart(2,'0'),'#f2deac',5.33,1.852,2.511,.514,.18);
     }else{
       shelter(wood,m,4.37,-2.61,i);
-      decal(g,i===1?'RELAY  02':'RELAY  01','#e3e2c8',3.4,1.458,-.809,.79,.209,0,'bold','#35392d');
+      decal(g,'RLY  '+String(i+1).padStart(2,'0'),'#e3e2c8',3.4,1.458,-.809,.79,.209,0,'bold','#35392d');
       decal(g,'⚡','#241d0d',6.19,1.157,-.701,.124,.09,0,'bold','#edb640');
       cover(4.37,-2.50,4.81,3.598,3.036);
       wood.mesh(g,timber);
@@ -409,8 +409,8 @@ export function createProps(scene,heightAt,points,crates){
     const light=new THREE.MeshBasicMaterial({color:orange,toneMapped:false});
     ind.mesh(g,light,false);
     lights.push(light);
-    decal(g,'TX / 0'+(i+1),'#14292c',-.161,1.29,.09,.43,.146);
-    decal(g,'RLY – 0'+(i+1),'#e7d7b7',0,.456,.357,.65,.2);
+    decal(g,'TX / '+String(i+1).padStart(2,'0'),'#14292c',-.161,1.29,.09,.43,.146);
+    decal(g,'RLY – '+String(i+1).padStart(2,'0'),'#e7d7b7',0,.456,.357,.65,.2);
   }
   for(const [crateIndex,c] of crates.entries()){
     const y=heightAt(c.x,c.z),g=node(scene,c.x,y,c.z);
@@ -420,7 +420,8 @@ export function createProps(scene,heightAt,points,crates){
     boxes.push(g);
     colliders.push({x:c.x,z:c.z,w:1.06,d:.7,y:y-.09,h:.70,crateIndex});
   }
-  return {colliders,update(dt,time,active=[],taken=[],broken=[]){
+  return {colliders,update(dt,time,active=[],taken=[],broken=[],p){
+    if(p)sites.forEach((g,i)=>g.visible=(points[i].x-p.x)**2+(points[i].z-p.z)**2<162**2);
     fuel.forEach((o,i)=>o.visible=!broken[i]);
     lights.forEach((l,i)=>l.color.set(active[i]?teal:orange).multiplyScalar(active[i]?1:.71+.27*sin(time*5+i)));
     boxes.forEach((g,i)=>{g.visible=!taken[i]});
