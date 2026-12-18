@@ -612,7 +612,7 @@ export function createFleet(scene,heightAt){
         u=acquire(v.type);live.set(v.id,u)
         u.model.rotation.set(0,0,0,'YXZ');u.root.rotation.set(0,v.yaw,0)
         u.yaw=v.yaw;u.kick=u.spin=u.dust=u.oil=u.steer=u.reproject=0
-        u.time=s.clock+v.id
+        u.time=s.clock+v.id;u.rotorPhase=0
         u.flash.visible=false
       }
       const {root,model,shade}=u,x=v.x,z=v.z,y=v.y,a=sin(v.yaw),b=cos(v.yaw)
@@ -623,7 +623,7 @@ export function createFleet(scene,heightAt){
       const f=fresh?1:1-Math.exp(-dt*13)
       const turn=atan2(sin(v.yaw-u.yaw),cos(v.yaw-u.yaw))
       u.yaw=v.yaw;u.steer+=(min(.35,max(-.35,turn*4))-u.steer)*f
-      root.visible=distance<300
+      root.visible=distance<(v.type==='heli'?490:320)
       root.position.set(x,y,z);root.rotation.y=v.yaw
       if(!root.visible)continue
       u.markings.material=mats[v.team]||mats.empty
@@ -653,7 +653,9 @@ export function createFleet(scene,heightAt){
         pitch=sin(t*1.35)*.027-.107*clamp(abs(sp)/10)
         roll=sin(t*1.18)*.049-u.steer*.61
         if(v.fall){pitch=-min(.87,v.fall*.52);roll=.48*v.spin*min(v.fall,1.28)}
-        u.main.rotation.y=-t*37.1;u.tail.rotation.y=t*70.21
+        if(v.grounded){pitch*=.04;roll*=.04}
+        u.rotorPhase+=dt*(v.rpm??1)
+        u.main.rotation.y=-u.rotorPhase*37.1;u.tail.rotation.y=u.rotorPhase*70.21
       }else{
         // Fit a support plane through the four contact patches. Each wheel
         // then absorbs the residual difference with limited suspension travel.
@@ -685,7 +687,7 @@ export function createFleet(scene,heightAt){
       u.azimuth.rotation.y=atan2(-axis.x,-axis.z)
       u.gun.rotation.x=atan2(axis.y,Math.hypot(axis.x,axis.z))
       if(distance>97)continue
-      if(v.disabled||v.hp<v.maxHp*.38){
+      if(!v.baseCraft&&(v.disabled||v.hp<v.maxHp*.38)){
         u.oil+=dt
         if(u.oil>.074){fx.emit(v,.28,boat?2.488:heli?.873:-1.517,boat?.81:heli?2.57:1.319,2);u.oil=0}
       }

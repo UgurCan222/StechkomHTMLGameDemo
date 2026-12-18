@@ -1,0 +1,21 @@
+Son Sinyal  /  Türkçe diyaloglar
+
+Ada ve Deniz kurmaca karakterlerdir. Türkçe replikler, bu oyun için
+Enpe AI TTS Studio ile yerel olarak üretilmiş sentetik ses kayıtlarıdır.
+Ada için kadın 1, Deniz için kadın 4 sesi kullanıldı.
+Oyuncuların yazdığı metinler ses modeline gönderilmez.
+
+Dialogue audio generated with Enpe AI TTS Studio by Enpeai
+https://huggingface.co/Enpeai/enpe-ai-tts
+Model and inference software under Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+The model is not distributed in the game.
+
+Credits for source data and vocoder as listed by the model authors
+cloud0day3, Antalia Voice Corpus (CC BY 4.0)
+https://huggingface.co/datasets/cloud0day3/antalia-voice-corpus
+alperiox, Alania Turkish speech dataset (CC BY 4.0 subset)
+https://huggingface.co/datasets/alperiox/alania-tr-250h-24k
+https://creativecommons.org/licenses/by/4.0/
+charactr, Vocos 24 kHz (MIT)
+https://huggingface.co/charactr/vocos-mel-24khz

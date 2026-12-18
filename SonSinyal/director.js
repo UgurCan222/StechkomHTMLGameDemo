@@ -1,4 +1,5 @@
-import {shore, roads, LIMIT} from './atlas.js'
+import {resupply} from './armory.js'
+import {shore, roads, LIMIT, pads} from './atlas.js'
 
 // Count reserves instead of allocating an army up front. The number of
 // concurrent characters stays bounded even in long-running co-op games.
@@ -25,6 +26,12 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
     const p=s.players[focus++%2]
     return p?.hp?p:s.players.find(p=>p?.hp)
   }
+  function runway(){
+    for(const pad of pads){
+      if(!s.vehicles.some(v=>v.hp&&distance(v,pad)<10)&&!s.players.some(p=>p?.hp&&distance(p,pad)<6))
+        fleet.spawn('heli',pad.x,pad.z,Math.PI,'empty')
+    }
+  }
   function firstVehicle(){
     fleet.spawn('boat',shore.x,shore.z,-.47,'empty')
   }
@@ -32,13 +39,13 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
     serial=run=focus=0
     s.wave=s.total=s.left=s.rest=0
     s.eliminated=s.captures=0
-    firstVehicle()
+    firstVehicle();runway()
     start()
   }
   function trimParked(limit){
     if(s.vehicles.length<=limit)return
     const players=s.players.filter(p=>p?.hp)
-    const parked=s.vehicles.filter(v=>!hostile(v)&&v.driver<0&&v.gunner<0)
+    const parked=s.vehicles.filter(v=>!hostile(v)&&!v.baseCraft&&v.driver<0&&v.gunner<0)
     if(parked.length<=limit)return
     const score=v=>min(...players.map(p=>distance(p,v)))+(v.team==='ally'?-50:0)
     parked.sort((a,b)=>score(a)-score(b)||b.id-a.id)
@@ -46,7 +53,7 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
     for(let i=s.vehicles.length-1;i>=0;i--)if(excess.has(s.vehicles[i]))s.vehicles.splice(i,1)
   }
   function start(){
-    s.wave++;s.rest=0;run=0
+    s.wave++;s.rest=0;s.leaving=0;run=0
     pool=wavePlan(s.wave,!!s.players[1])
     s.total=s.left=Object.values(pool).reduce((a,b)=>a+b,0)
     nextFoot=0;nextHeavy=.6
@@ -61,14 +68,15 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
     emit({k:'wave',wave:s.wave})
   }
   function next(){
-    s.rest=13
+    s.rest=1;s.restAt=s.clock;s.leaving=0
+    runway()
     s.taken.fill(false)
     if(s.wave%3===0)s.broken.fill(false)
     for(const [id,p] of s.players.entries()){
       if(!p)continue
       if(!p.hp)revive(id,true)
       p.hp=min(100,p.hp+28)
-      p.stock=min(240,max(90,p.stock+60))
+      resupply(p,'rest')
       p.frags=min(4,p.frags+1)
       p.kits=min(6,max(1,p.kits))
     }
@@ -122,8 +130,8 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
   }
   function update(dt,skip){
     if(s.rest>0){
-      s.rest-=dt
-      if(s.rest<=0||skip)start()
+      if(skip&&!s.leaving){s.leaving=s.clock+1.6;emit({k:'depart'})}
+      if(s.leaving&&s.clock>=s.leaving)start()
       return
     }
     trimParked(8)
@@ -133,8 +141,12 @@ export function waveDirector({s,spawn,fleet,height,clear,emit,revive}){
       const p=player()
       if(!p)return
       // In open water assault craft replace land squads instead of spawning swimmers at sea.
+      const air=p.vid&&s.vehicles.some(v=>v.id===p.vid&&v.type==='heli'&&v.alt>26)
       const force=s.wave>=3&&!inland(p)&&height(p.x+24,p.z)<0&&height(p.x-24,p.z)<0&&height(p.x,p.z+24)<0&&height(p.x,p.z-24)<0
-      if(force){
+      if(air&&pool.foot>2&&pool.heli<2){
+        const n=min(3,pool.foot)
+        pool.foot-=n;pool.heli++;s.total-=n-1
+      }else if(force){
         const n=min(3,pool.foot)
         pool.foot-=n;pool.boat++;s.total-=n-1
       }else if(deploy(p,'foot'))pool.foot--

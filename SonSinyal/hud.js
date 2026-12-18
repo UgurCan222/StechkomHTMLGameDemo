@@ -1,5 +1,6 @@
 import {radios,crates,clamp,dist,nearAction} from './sim.js'
-import {roads,LIMIT} from './atlas.js'
+import {guns} from './armory.js'
+import {roads,LIMIT,zones} from './atlas.js'
 import {waveName} from './director.js'
 import {Vector3} from 'three'
 const $=id=>document.getElementById(id)
@@ -7,7 +8,7 @@ const point=new Vector3()
 const teal='#68ffcd',orange='#ff9548',red='#ff6151',sand='#ffe4a6'
 const names={apc:'Zırhlı',boat:'Bot',heli:'Helikopter'},codes={apc:'Z',boat:'B',heli:'H'}
 const tone=v=>v.team==='enemy'?red:v.team==='ally'?teal:sand
-const size=2*LIMIT
+const size=1100,scaleMap=size/(2*LIMIT)
 
 // Shared relief map for the rotating short-range radar and the north-up full chart.
 function relief(height){
@@ -16,7 +17,7 @@ function relief(height){
   const c=map.getContext('2d')
   const pixels=c.createImageData(size,size),data=pixels.data
   const heights=new Float32Array(size*size)
-  for(let j=0,i=0;j<size;j++)for(let k=0;k<size;k++)heights[i++]=height(k-LIMIT,j-LIMIT)
+  for(let j=0,i=0;j<size;j++)for(let k=0;k<size;k++)heights[i++]=height(k/scaleMap-LIMIT,j/scaleMap-LIMIT)
   for(let i=0;i<heights.length;i++){
     const h=heights[i],other=heights[i-1]??h,above=heights[i-size]??h
     const contour=h>=3&&Math.floor(h/4)!==Math.floor(other/4)
@@ -25,15 +26,15 @@ function relief(height){
     data[i*4]=r+shade;data[i*4+1]=g+shade;data[i*4+2]=b+shade;data[i*4+3]=255
   }
   c.putImageData(pixels,0,0)
-  c.translate(LIMIT,LIMIT)
+  c.translate(size/2,size/2);c.scale(scaleMap,scaleMap)
   c.lineCap='round'
-  for(const w of [6,2]){
-    c.strokeStyle=w===6?'#132e2888':'#ddc99fa8';c.lineWidth=w;c.beginPath()
+  for(const w of [8,3.6]){
+    c.strokeStyle=w===8?'#132e28a8':'#f4dda4d8';c.lineWidth=w;c.beginPath()
     for(const [a,b] of roads){c.moveTo(a.x,a.z);c.lineTo(b.x,b.z)}
     c.stroke()
   }
   c.strokeStyle='#ddffff22';c.lineWidth=1
-  for(let x=-350;x<=350;x+=50){
+  for(let x=-LIMIT;x<=LIMIT;x+=100){
     c.beginPath();c.moveTo(x,-LIMIT);c.lineTo(x,LIMIT);c.moveTo(-LIMIT,x);c.lineTo(LIMIT,x);c.stroke()
   }
   return map
@@ -63,21 +64,33 @@ export function createHUD(height){
   function full(s,p,mate){
     const c=chart
     c.save()
-    c.drawImage(map,0,0)
-    c.translate(LIMIT,LIMIT)
-    c.textAlign='center';c.lineWidth=4;c.font='bold 17px Arial'
+    c.drawImage(map,0,0,760,760)
+    c.translate(380,380)
+    const k=380/LIMIT
+    c.scale(k,k)
+    c.textAlign='center';c.lineWidth=9;c.font='bold 43px Arial'
     for(const [i,o] of radios.entries()){
-      const color=s.active[i]?teal:sand
-      c.fillStyle=color;c.strokeStyle='#051316'
-      c.fillRect(o.x-4.5,o.z-4.5,9,9)
-      const x=o.x+(i===0?55:i===1?-27:0),z=o.z+(i===0?3:-11)
-      c.strokeText(o.name,x,z);c.fillText(o.name,x,z)
+      c.fillStyle=s.active[i]?teal:sand
+      c.fillRect(o.x-8,o.z-8,16,16)
     }
-    for(const b of s.bots)if(b.hp)dot(c,b.x,b.z,4,red)
-    for(const v of s.vehicles)dot(c,v.x,v.z,11,tone(v),codes[v.type],14)
-    if(s.ping)dot(c,s.ping.x,s.ping.z,10,'#7edcff','!',16)
-    if(mate)arrow(c,mate.x,mate.z,mate.yaw,teal,.85)
-    arrow(c,p.x,p.z,p.yaw,'white')
+    for(const [i,o] of zones.entries()){
+      c.fillStyle=i?'#f7e0aa33':'#fc803b77';c.strokeStyle=i?'#efdebc99':orange;c.lineWidth=4
+      c.strokeRect(o.x-o.w*.5,o.z-o.d*.5,o.w,o.d)
+      c.fillRect(o.x-o.w*.5,o.z-o.d*.5,o.w,o.d)
+      c.fillStyle=i?'#fff1cf':'#ffae69';c.strokeStyle='#071717';c.lineWidth=10
+      const z=o.z-o.d*.5-22
+      c.strokeText(o.name,o.x,z);c.fillText(o.name,o.x,z)
+    }
+    c.resetTransform()
+    const X=o=>380+k*o.x,Z=o=>380+k*o.z
+    for(const b of s.bots)if(b.hp)dot(c,X(b),Z(b),3.6,red)
+    for(const v of s.vehicles)if(v.id!==p.vid&&(!v.baseCraft||v.x<-150))dot(c,X(v),Z(v),10,tone(v),codes[v.type],13)
+    if(s.ping)dot(c,X(s.ping),Z(s.ping),10,'#7edcff','!',16)
+    if(mate)arrow(c,X(mate),Z(mate),mate.yaw,teal,.8)
+    arrow(c,X(p),Z(p),p.yaw,'white',.74)
+    c.fillStyle='#eefff4';c.font='14px Plex';c.textAlign='left'
+    c.fillText('200 m',28,708);c.fillRect(28,718,200*k,3)
+    arrow(c,715,49,0,'white',.7);c.fillText('K',711,30)
     c.restore()
   }
   function radar(s,p,mate,ride){
@@ -86,9 +99,9 @@ export function createHUD(height){
     dot(ctx,0,0,154,'#113c44')
     ctx.clip()
     ctx.save();ctx.rotate(p.yaw)
-    const scale=ride?1.74:3.37
+    const scale=ride?.type==='heli'?.72:ride?1.74:3.37
     ctx.globalAlpha=.79
-    ctx.drawImage(map,-(LIMIT+p.x)*scale,-(LIMIT+p.z)*scale,size*scale,size*scale)
+    ctx.drawImage(map,-(LIMIT+p.x)*scale,-(LIMIT+p.z)*scale,size*scale/scaleMap,size*scale/scaleMap)
     ctx.globalAlpha=1
     function blip(a,r,col,text=''){
       let x=(a.x-p.x)*scale,z=(a.z-p.z)*scale,d=Math.max(1,Math.hypot(x,z)/134)
@@ -96,6 +109,7 @@ export function createHUD(height){
       dot(ctx,0,0,r,col,text,19)
       ctx.restore()
     }
+    if(ride?.type!=='heli'&&dist(p,zones[0])>51)blip(zones[0],15,orange,'H')
     radios.forEach((a,i)=>{if(dist(a,p)<70)blip(a,10,s.active[i]?teal:orange,'+')})
     crates.forEach((a,i)=>{if(!s.taken[i]&&dist(a,p)<36)blip(a,6,sand)})
     s.bots.forEach(b=>{if(b.hp)blip(b,7,red)})
@@ -115,6 +129,22 @@ export function createHUD(height){
     const p=s.players[id],mate=s.players[1-id]
     if(!p)return
     const ride=s.vehicles.find(v=>v.id===p.vid),driver=ride?.driver===id,canShoot=!ride||!driver||ride.gunner<0
+    const w=guns[p.slot],heli=ride?.type==='heli'
+    const scoped=!ride&&p.slot===3&&aim>.82&&!s.rest
+    const compass=$('compass')
+    const region=zones.find(o=>Math.abs(p.x-o.x)<o.w*.64&&Math.abs(p.z-o.z)<o.d*.73)
+    compass.hidden=(!region&&!ride)||!!s.rest||aim>.44||warn>0
+    if(!compass.hidden){
+      const heading=(Math.round(-p.yaw*180/Math.PI)%360+360)%360
+      const direction=['K','KD','D','GD','G','GB','B','KB'][Math.round(heading/45)%8]
+      compass.firstElementChild.textContent=direction+'   '+String(heading).padStart(3,'0')+'°'
+      compass.querySelector('b').textContent=region?.name||(height(p.x,p.z)<0?'Açık Deniz':p.x<430?'Ana Ada':p.z<0?'İnci Adası':'Tersane Adası')
+      compass.lastElementChild.style.backgroundPositionX=(-heading*2)+'px'
+    }
+    $('scope').hidden=!scoped
+    $('loadout').hidden=!!ride||!!s.rest
+    $('loadout').textContent='['+(p.slot+1)+']  '+w.name+'    ·    1–4'
+    $('nextWave').hidden=!s.rest||!!id||!!s.leaving
     warn-=dt;damage=Math.max(0,damage-dt*1.7);confirm-=dt;start+=dt
     if(warn<=0)$('notice').textContent=''
     if(!waiting&&lastWave!==s.wave){
@@ -125,29 +155,29 @@ export function createHUD(height){
     $('hurt').style.opacity=Math.max(damage,clamp((35-p.hp)/54,0,.7))
     $('bearing').style.opacity=damage
     $('bearing').style.transform='translate(-50%,-50%) rotate('+(bearing+p.yaw)+'rad)'
-    $('gear').textContent=ride?(ride.type==='boat'?'BOT':'ZIRHLI')+'  /  '+(driver?'SÜRÜCÜ':'NİŞANCI'):(p.crouch>.5?'ÇÖMELDİN   ·   ':'')+'[G] '+p.frags+' BOMBA'
-    $('firemode').textContent=ride?(ride.cooling?'SİLAH SOĞUYOR':canShoot?'AĞIR MAKİNELİ':'NİŞANCI  /  P'+(2-id)):'M4A1  /  '+(p.semi?'TEKLİ':'OTOMATİK')
-    $('reticle').style.opacity=p.hp&&canShoot?(ride?1:1-aim):0
+    $('gear').textContent=ride?(heli?'HELİ  '+Math.round(ride.alt)+' m':ride.type==='boat'?'BOT':'ZIRHLI')+'  /  '+(driver?heli?'PİLOT':'SÜRÜCÜ':'NİŞANCI'):(p.crouch>.5?'ÇÖMELDİN   ·   ':'')+'[G] '+p.frags+' BOMBA'
+    $('firemode').textContent=ride?(ride.cooling?'SİLAH SOĞUYOR':canShoot?'AĞIR MAKİNELİ':'NİŞANCI  /  P'+(2-id)):w.name+'  /  '+(p.semi?'TEKLİ':w.mode)
+    $('reticle').style.opacity=p.hp&&canShoot&&!s.rest?(ride||p.slot===2?1:1-aim):0
     $('reticle').style.setProperty('--gap',(ride?10+ride.heat*8:7+p.move*4)+'px')
     $('hit').style.opacity=clamp(confirm*12,0,1)
-    $('stage').textContent=s.rest?'MOLA   /   '+Math.ceil(s.rest)+' sn':'DALGA '+String(s.wave).padStart(2,'0')+'   /   '+s.left+' DÜŞMAN'
+    $('stage').textContent=s.rest?(s.leaving?'SALDIRI BAŞLIYOR':id?'MOLA  /  ODA SAHİBİ BEKLENİYOR':'MOLA  /  N İLE BAŞLAT'):'DALGA '+String(s.wave).padStart(2,'0')+'   /   '+s.left+' DÜŞMAN'
     $('goal').textContent=s.rest?(s.wave+1)+'. dalga · '+waveName(s.wave+1):waveName(s.wave)
-    $('meter').style.width=100*clamp(s.rest?s.rest/13:1-s.left/Math.max(s.total,1),0,1)+'%'
-    $('mate').textContent=mate?'P'+(2-id)+'  '+(mate.hp>0?'✚ '+Math.ceil(mate.hp):'YARALI')+(mate.vid?'  ·  '+(mate.seat==='driver'?'SÜRÜCÜ':'NİŞANCI'):''):room?'ODA  '+room:''
+    $('meter').style.width=100*clamp(s.rest?1:1-s.left/Math.max(s.total,1),0,1)+'%'
+    $('mate').textContent=mate?'P'+(2-id)+'  '+(mate.hp>0?'✚ '+Math.ceil(mate.hp):'YARALI')+(mate.vid?'  ·  '+(mate.seat==='driver'?s.vehicles.find(v=>v.id===mate.vid)?.type==='heli'?'PİLOT':'SÜRÜCÜ':'NİŞANCI'):''):room?'ODA  '+room:''
     $('hp').textContent=Math.ceil(p.hp)
     $('hpBar').style.width=p.hp+'%';$('hpBar').style.background=p.hp<35?'#ff614b':teal
     $('stBar').style.width=(ride?100*ride.hp/ride.maxHp:p.st)+'%'
     $('kits').textContent=ride?'ZIRH %'+Math.ceil(100*ride.hp/ride.maxHp):'[H]  '+p.kits+' KİT'
     $('ammo').textContent=ride?Math.round(Math.abs(ride.speed)*3.6):String(p.ammo).padStart(2,'0')
-    $('ammo').style.color=ride?ride.cooling?red:'':p.ammo<7?'#ff9153':''
-    $('ticks').style.clipPath='inset(0 '+(ride?100*ride.heat:100-p.ammo*100/30)+'% 0 0)'
+    $('ammo').style.color=ride?ride.cooling?red:'':p.ammo<Math.min(7,w.mag*.32)?'#ff9153':''
+    $('ticks').style.clipPath='inset(0 '+(ride?100*ride.heat:100-p.ammo*100/w.mag)+'% 0 0)'
     $('ticks').style.filter=ride&&ride.heat>.72?'sepia(1) saturate(9) hue-rotate(-40deg)':''
     $('stock').textContent=ride?'km/sa':p.stock
     const a=nearAction(s,id)
-    const hint=waiting?'Oda sahibinin oyuna girmesi bekleniyor':!p.hp?'':a&&!ride?'<kbd>E</kbd>'+a.text:ride?ride.cooling?'Silah soğuyor…':'':p.reload?'Şarjör değiştiriliyor…':p.hp<44&&p.kits?'<kbd>H</kbd>İlk yardım kullan':p.ammo<1&&!p.stock?'İkmal bul veya açık telsizden cephane al':p.ammo<6?'<kbd>R</kbd>Şarjör değiştir':''
+    const hint=waiting?'Oda sahibinin oyuna girmesi bekleniyor':!p.hp?'':a&&!ride?'<kbd>E</kbd>'+a.text:ride?ride.cooling?'Silah soğuyor…':'':p.reload?'Şarjör değiştiriliyor…':p.hp<44&&p.kits?'<kbd>H</kbd>İlk yardım kullan':p.ammo<1&&!p.stock?'İkmal bul veya açık telsizden cephane al':p.ammo<Math.min(6,w.mag*.35)?'<kbd>R</kbd>Şarjör değiştir':''
     if($('prompt').innerHTML!==hint)$('prompt').innerHTML=hint
     $('down').textContent=p.hp||!mate?'':'YARALANDIN · Arkadaşın E ile seni kaldırabilir'
-    $('help').textContent=s.rest?'N  Sonraki dalga   ·   M  Harita'+(ride?'   ·   E  İn':''):ride?(driver?'WASD Sür  ·  Shift Hızlan  ·  Boşluk Önüne bak':'Sol tık Ateş  ·  Sağ tık Nişan')+'  ·  E İn':start<6?'WASD Hareket  ·  Shift Koş  ·  E Bin / İkmal  ·  M Harita':start<12?'C Çömel  ·  G Bomba  ·  V Atış  ·  Q İşaretle':''
+    $('help').textContent=ride?(driver?(heli?'WASD Uç  ·  Boşluk Yüksel  ·  C Alçal  ·  Shift Hızlan':'WASD Sür  ·  Shift Hızlan  ·  Boşluk Önüne bak'):'Sol tık Ateş  ·  Sağ tık Nişan')+'  ·  E İn':s.rest?'':start<7?'WASD Hareket  ·  Shift Koş  ·  E Bin / İkmal  ·  M Harita':start<13?'1–4 Silah  ·  G Bomba  ·  C Çömel  ·  Q İşaretle':start<20&&s.wave===1?'Kartal Üssü  ·  Batıda  ·  H işaretini takip et':''
     if(lastMap>s.clock||lastMap+.059<s.clock){radar(s,p,mate,ride);lastMap=s.clock}
     let n=0
     function label(a,code,color,h,max=140,bar=false){
@@ -161,18 +191,19 @@ export function createHUD(height){
       pin.style.left=50+point.x*50+'%';pin.style.top=50-point.y*50+'%'
       pin.style.setProperty('--pin',color)
       pin.querySelector('b').textContent=code
-      pin.lastChild.textContent=(bar&&d<54&&aim<.45?(a.disabled?'Ele geçir':names[a.type])+'  ':'')+Math.round(d)+' m'
-      pin.style.setProperty('--bar',bar?Math.round(100*a.hp/a.maxHp)+'%':'0%')
-      pin.classList.toggle('armor',bar)
+      pin.lastChild.textContent=(a.type==='base'?'Kartal Üssü  ':bar&&d<54&&aim<.45?(a.disabled?'Ele geçir':names[a.type])+'  ':'')+Math.round(d)+' m'
+      pin.style.setProperty('--bar',bar&&a.maxHp?Math.round(100*a.hp/a.maxHp)+'%':'0%')
+      pin.classList.toggle('armor',bar&&!!a.maxHp)
     }
+    if(!ride&&dist(p,zones[0])>66&&aim<.45)label(zones[0],'H',orange,19,470,true)
     if(mate&&(!ride||mate.vid!==ride.id))label(mate,mate.hp?'P'+(2-id):'+',teal,2.45,900)
     label(s.ping,'!',teal,.9,900)
     for(const v of s.vehicles)if(v.id!==p.vid&&(aim<.4||v.team==='enemy'&&dist(v,p)<60))
-      label(v,codes[v.type],tone(v),v.type==='heli'?5.1:v.type==='boat'?3.7:3.65,v.team==='enemy'?160:74,true)
+      label(v,codes[v.type],tone(v),v.type==='heli'?5.1:v.type==='boat'?3.7:3.65,v.team==='enemy'?210:v.type==='heli'?124:74,true)
     if(aim<.45){
       if(s.left<=2)for(const b of s.bots)if(b.hp&&dist(b,p)>10)label(b,'!',red,2.55)
       let nearest=radios.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b)
-      if(s.rest||p.stock<=45||s.wave===1&&start<12)label(nearest,'+',s.active[radios.indexOf(nearest)]?teal:orange,3.35)
+      if(!s.rest&&(p.stock<=w.pack*.57||s.wave===1&&start<12))label(nearest,'+',s.active[radios.indexOf(nearest)]?teal:orange,3.35)
     }
     while(n<pins.length)pins[n++].hidden=true
   }

@@ -1,6 +1,7 @@
 // The host resolves combat, boarding, enemy movement and the progression of each wave.
 import {outposts as radios,LIMIT} from './atlas.js'
 import {createVehicles,vehicleAction,gunOrigin} from './vehicles.js'
+import {arsenal,guns,resupply,selectGun} from './armory.js'
 import {waveDirector} from './director.js'
 export {radios}
 export const crates=[{x:-3,z:29.5},{x:-5,z:8},{x:-46,z:-15},{x:21,z:-35},{x:-15,z:-23},
@@ -9,7 +10,6 @@ export const beach={x:0,z:32}
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
 const {sin,cos,random,abs}=Math
-export const RELOAD=1.78
 export const eyeHeight=p=>1.58-.47*(p.crouch||0)
 export const barrelSites=radios.map((p,i)=>({x:p.x+(i===1?.232:-4.95),z:p.z+(i===1?4.77:-.33)}))
 export function nearAction(s,id){
@@ -62,14 +62,14 @@ export function simulator(height,colliders,emit){
   }
   function addPlayer(id){
     let x=id*1.55,z=32
-    if(id&&s.clock>0){
-      const p=s.players[0]
+    if(s.clock>0&&s.players[1-id]?.hp){
+      const p=s.players[1-id]
       for(let j=0;j<24;j++){
         let X=p.x+sin(j)*(2+j*.18),Z=p.z+cos(j)*(2+j*.18)
         if(abs(X)<LIMIT&&abs(Z)<LIMIT&&!collision(X,surface(X,Z)+.22,Z,.38,1.56)&&!fleet.blocked(X,surface(X,Z),Z,.38)){x=X;z=Z;break}
       }
     }
-    return s.players[id]={x,z,vid:0,seat:'',captures:0,y:surface(x,z),yaw:0,pitch:0,vy:0,hp:100,st:100,ammo:30,stock:120,kits:2,
+    return s.players[id]={x,z,vid:0,seat:'',slot:0,inventory:arsenal(),captures:0,y:surface(x,z),yaw:0,pitch:0,vy:0,hp:100,st:100,ammo:30,stock:120,kits:2,
       crouch:0,frags:2,throwCd:0,semi:false,shots:0,hits:0,heads:0,reload:0,cool:0,hurt:0,kills:0,move:0,run:0,step:0,inv:3,exhausted:false}
   }
   function spawn(x,z,alert=false){
@@ -250,20 +250,23 @@ export function simulator(height,colliders,emit){
     }
   }
   function shoot(p,id,aim){
-    const spread=((aim?.0015:.004)+(p.move&&!aim?.012:0))*(p.semi?.53:1)*(1-p.crouch*.34)
-    p.cool=Math.max(p.cool+(p.semi?.158:.111),.062);p.ammo--
-    fire(p,id,p,p.y+eyeHeight(p),p.yaw,p.pitch,spread,0)
+    const w=guns[p.slot],pump=p.slot===2,scope=p.slot===3
+    const spread=((aim?(pump?.076:scope?.0004:w.spread*.34):w.spread)+(p.move&&!aim?.012:0))*(p.semi?.53:1)*(1-p.crouch*.24)
+    p.cool=Math.max(p.cool+(p.semi?.157:w.cycle),.052);p.ammo--
+    const n=pump?9:1
+    for(let j=0;j<n;j++)fire(p,id,p,p.y+eyeHeight(p),p.yaw,p.pitch,j===0&&pump?.015:spread,0,j)
   }
   function fireGun(v,id){
     const p=s.players[id],g=gunOrigin(v)
     if(!p?.hp)return
     fire(p,id,g,g.y,v.aim,v.pitch,.006,v.id)
   }
-  function fire(p,id,o,y,yaw,pitch,spread,vid){
+  function fire(p,id,o,y,yaw,pitch,spread,vid,pellet=0){
+    const w=guns[p.slot]
     const rot=yaw+(random()-.5)*spread, ang=pitch+(random()-.5)*spread
     const dx=-sin(rot)*cos(ang),dz=-cos(rot)*cos(ang),dy=sin(ang)
     p.shots++
-    let nearest=vid?185:144,idx=-1,head=false
+    let nearest=vid?290:w.range,idx=-1,head=false
     for(const [i,b] of s.bots.entries()){
       if(b.hp<=0)continue
       const x=b.x-o.x,z=b.z-o.z,u=(x*dx+z*dz)/Math.max(.0001,dx*dx+dz*dz)
@@ -281,12 +284,12 @@ export function simulator(height,colliders,emit){
       const v=contact.v
       if(v.team!=='ally'){
         p.hits++;vehicleHit=true
-        kill=fleet.damage(v,vid?64:v.type==='apc'?15:23,id)
+        kill=fleet.damage(v,vid?64:Math.round(w.hull*(v.type==='apc'?.9:1.28)),id)
       }
     }else if(idx>=0&&range===nearest){
       p.hits++
       const impact={...hit,dx,dy,dz,power:vid?2.4:head?1.35:1}
-      kill=hurt(s.bots[idx],p,head?160:vid?93:p.semi?52:37,impact,head)
+      kill=hurt(s.bots[idx],p,head?(p.slot===2&&!vid?50:200):vid?93:p.semi?w.damage*1.4:w.damage,impact,head)
     }else{
       idx=-1
       if(range<nearest){
@@ -294,10 +297,13 @@ export function simulator(height,colliders,emit){
         if(c!==-1)blow({...barrelSites[c],y:height(hit.x,hit.z)+.55,id},c)
       }
     }
-    emit({k:vid?'cannon':'shot',id,vid,i:idx,vehicleHit,kill,head,dx,dy,dz,solid:range<nearest||vehicleHit,...hit})
+    if(pellet){if(kill||idx>=0)emit({k:'pellet',id,i:idx,kill,dx,dy,dz,...hit});return}
+    emit({k:vid?'cannon':'shot',id,vid,slot:p.slot,i:idx,vehicleHit,kill,head,dx,dy,dz,solid:range<nearest||vehicleHit,...hit})
   }
   function updatePlayer(p,id,input,dt){
     if(!p||p.hp<=0)return
+    if(input.slot&&selectGun(p,input.slot-1))emit({k:'switch',id,slot:p.slot})
+    const w=guns[p.slot]
     p.throwCd=Math.max(0,p.throwCd-dt)
     p.inv=Math.max(0,p.inv-dt);p.hurt=Math.max(0,p.hurt-dt)
     if(input.use){
@@ -312,18 +318,18 @@ export function simulator(height,colliders,emit){
       }
       if(a?.action==='radio'){
         s.active[a.i]=true
-        p.hp=Math.min(100,p.hp+45);p.stock=Math.min(240,p.stock+90)
+        p.hp=Math.min(100,p.hp+45);resupply(p,'post')
         p.frags=Math.min(4,p.frags+1)
         emit({k:'radio',id,i:a.i})
       }
       if(a?.action==='revive')revive(1-id)
       if(a?.action==='crate'||a?.action==='ammo'){
         if(a.action==='crate'){s.taken[a.i]=true;p.kits=Math.min(6,p.kits+1);p.frags=Math.min(4,p.frags+1)}
-        p.stock=Math.min(240,p.stock+60)
+        resupply(p,'box')
         emit({k:'pickup',id,box:a.action==='crate'})
       }
     }
-    if(input.toggle&&!p.vid){p.semi=!p.semi;emit({k:'mode',id,semi:p.semi})}
+    if(input.toggle&&!p.vid&&p.slot<2){p.semi=!p.semi;emit({k:'mode',id,semi:p.semi})}
     if(input.ping){
       const dx=-sin(p.yaw)*cos(p.pitch),dz=-cos(p.yaw)*cos(p.pitch),dy=sin(p.pitch)
       const y=p.y+eyeHeight(p)
@@ -333,7 +339,7 @@ export function simulator(height,colliders,emit){
       emit({k:'ping',id})
     }
     if(p.vid)return
-    if(input.throwing&&p.frags&&!p.throwCd&&!p.reload){
+    if(!s.rest&&input.throwing&&p.frags&&!p.throwCd&&!p.reload){
       p.frags--;p.throwCd=.82;p.cool=.5
       s.grenades.push(projectile(p,id))
       emit({k:'throw',id})
@@ -341,16 +347,16 @@ export function simulator(height,colliders,emit){
     if(p.hurt===0&&p.hp<35)p.hp=Math.min(35,p.hp+dt*3)
     if(p.reload>0){
       p.reload=Math.max(0,p.reload-dt)
-      if(p.reload===0){const n=Math.min(30-p.ammo,p.stock);p.ammo+=n;p.stock-=n}
+      if(p.reload===0){const n=Math.min(w.mag-p.ammo,p.stock);p.ammo+=n;p.stock-=n}
     }
     if(input.heal&&p.kits&&p.hp<100){
       p.hp=Math.min(100,p.hp+65);p.kits--;emit({k:'heal',id})
     }
     p.cool=Math.max(-dt,p.cool-dt)
     if(!p.reload){
-      if((!p.ammo||input.reload)&&p.stock&&p.ammo<30){
-        p.reload=RELOAD;emit({k:'reload',id})
-      }else if((p.semi?input.tap:input.fire)&&p.cool<=0&&p.ammo)shoot(p,id,input.aim)
+      if((!p.ammo||input.reload)&&p.stock&&p.ammo<w.mag){
+        p.reload=w.reload;emit({k:'reload',id})
+      }else if(!s.rest&&((p.semi||p.slot>=2)?input.tap:input.fire)&&p.cool<=0&&p.ammo)shoot(p,id,input.aim)
     }
   }
   // Each patrol remembers its own line of sight, last contact and firing lane.
@@ -377,7 +383,7 @@ export function simulator(height,colliders,emit){
         const d=dist(p,b)
         if(d<closest){closest=d;heard=id}
         const facing=((b.x-p.x)*sin(b.yaw)+(b.z-p.z)*cos(b.yaw))/(d||1)
-        if(d>(b.alert?42:(facing>-.14?24:9)-p.crouch*5))continue
+        if(Math.abs(p.y-b.y)>44||d>(b.alert?42:(facing>-.14?24:9)-p.crouch*5))continue
         const top=b.y+1.47-.42*b.crouch
         const dx=(p.x-b.x)/(d||1),dz=(p.z-b.z)/(d||1)
         const dy=(p.y+eyeHeight(p)-.19-top)/(d||1)
@@ -489,7 +495,7 @@ export function simulator(height,colliders,emit){
     fleet.tick(dt,inputs)
     s.bots.forEach((b,i)=>ai(b,i,dt))
     if(!s.players.some(p=>p?.hp>0))s.outcome='lose'
-    else director.update(dt,inputs.some(k=>k?.next))
+    else director.update(dt,!!inputs[0]?.next)
   }
   return {s,reset,addPlayer,move,tick,clear,trajectory,fleet,trace,collision}
 }

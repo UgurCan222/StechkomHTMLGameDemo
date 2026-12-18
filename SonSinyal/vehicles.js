@@ -13,7 +13,7 @@ const bound=LIMIT-4
 const spec={
   apc:{hp:360,reach:4.6,nose:0,gun:2.35,radius:1.12,base:1.32,top:16,boost:22,burst:3,damage:10,interval:.125},
   boat:{hp:280,reach:5.5,nose:1.4,gun:1.65,radius:1.22,base:1.65,top:20,boost:28,burst:4,damage:8,interval:.112},
-  heli:{hp:325,nose:2.4,gun:.6,burst:5,damage:7}
+  heli:{hp:390,nose:2.4,gun:.68,burst:5,damage:7,reach:5.6,interval:.096,base:1.85,radius:1.32}
 }
 // Local-space collision volumes: half width, bottom, top, front and rear.
 const hulls={
@@ -30,15 +30,16 @@ export function vehicleAction(s,id){
   if(!p||p.hp<=0)return null
   let nearest=null,distance=Infinity
   for(const v of s.vehicles||[]){
-    if(v.hp<=0||v.type==='heli')continue
-    if(v.id===p.vid)return {action:'vehicle',vid:v.id,text:v.type==='boat'?'Bottan in':'Araçtan in'}
+    if(v.hp<=0)continue
+    if(v.id===p.vid)return {action:'vehicle',vid:v.id,text:v.type==='boat'?'Bottan in':v.type==='heli'?'Helikopterden in':'Araçtan in'}
+    if(v.type==='heli'&&(!v.grounded||v.team==='enemy'))continue
     if(p.vid||v.gunner!==-1||abs(v.y-p.y)>3.1)continue
     const d=range(p,v)
     if(d<distance&&d<=spec[v.type].reach){nearest=v;distance=d}
   }
   if(!nearest)return null
   const v=nearest,boat=v.type==='boat',steal=v.team==='enemy'||v.disabled
-  const text=steal?(boat?'Botu ele geçir':'Zırhlıyı ele geçir'):
+  const text=v.type==='heli'?(steal?'Helikopteri ele geçir':v.driver>=0?'Makineli tüfeğe geç':'Helikoptere bin'):steal?(boat?'Botu ele geçir':'Zırhlıyı ele geçir'):
     v.driver>=0?'Nişancı koltuğuna geç':boat?'Bota bin':'Zırhlıya bin'
   return {action:'vehicle',vid:v.id,text}
 }
@@ -94,7 +95,7 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
   }
   function blocked(x,y,z,r=.34,skipId=0){
     for(const v of s.vehicles){
-      if(v.id===skipId||v.hp<=0||v.type==='heli'||abs(v.x-x)>4+r||abs(v.z-z)>4+r)continue
+      if(v.id===skipId||v.hp<=0||(v.type==='heli'&&!v.grounded)||abs(v.x-x)>4+r||abs(v.z-z)>4+r)continue
       if(y<v.y+1.87&&y>v.y-1.7&&inHull(v,x,z,r))return true
     }
     return false
@@ -131,7 +132,9 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
       driver:-1,gunner:-1,disabled:false,heat:0,cooling:false}
     if(type==='heli'){
       v.x=clamp(x,-bound,bound);v.z=clamp(z,-bound,bound)
-      v.y=max(0,height(v.x,v.z))+18+random()*4
+      v.grounded=team!=='enemy';v.rpm=v.grounded?0:1;v.alt=v.grounded?0:18+random()*4
+      v.y=floorAt(v)+v.alt
+      if(v.grounded){v.disabled=true;v.baseCraft=true}
     }else{
       let ok=false
       for(let j=0;j<110;j++){
@@ -187,6 +190,7 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
     if(!a)return false
     const p=s.players[id],v=get(a.vid)
     if(p.vid){
+      if(v.type==='heli'&&!v.grounded){emit({k:'land',id});return false}
       detach(id)
       emit({k:'exit',id,vid:v.id})
       return true
@@ -197,7 +201,7 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
       v.team='ally';v.speed=0;m.turn=0;m.cool=.18;m.burst=0
       if(stolen){
         v.hp=max(v.hp,Math.ceil(v.maxHp*.55))
-        v.disabled=false;m.grace=1.5
+        v.disabled=false;v.baseCraft=false;m.grace=1.5
       }
     }else{v.gunner=id;p.seat='gunner'}
     p.vid=v.id;p.reload=0
@@ -212,19 +216,19 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
     if(m.grace>0||v.team==='ally'&&attackerId>=0)return false
     v.hp=max(0,v.hp-amount)
     if(v.hp){
-      if(v.team==='enemy'&&v.type!=='heli'&&v.hp<=v.maxHp*.22){
-        v.disabled=true;v.team='empty';v.speed*=.12;m.grace=.55
+      if(v.team==='enemy'&&v.hp<=v.maxHp*.22){
+        v.disabled=true;v.team='empty';v.speed*=.12;m.grace=.55;m.stuck=0
         emit({k:'disabled',id:attackerId,vid:v.id})
       }
       return false
     }
     const attacker=s.players[attackerId]
-    if(attacker&&(v.team==='enemy'||v.disabled))attacker.kills++
+    if(attacker&&!v.baseCraft&&(v.team==='enemy'||v.disabled))attacker.kills++
     for(const id of [v.gunner,v.driver])if(id>=0){
       detach(id)
       if(s.players[id]?.hp>0)damagePlayer(id,25,v)
     }
-    if(v.type==='heli'){
+    if(v.type==='heli'&&!v.grounded){
       const m=minds.get(v)
       s.wrecks.push({...v,hp:1,fall:.01,vy:1.4,vx:-sin(v.yaw)*4+cos(v.yaw)*m.side*6,
         vz:-cos(v.yaw)*4-sin(v.yaw)*m.side*6,spin:m.side*1.8})
@@ -402,25 +406,83 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
       emit({k:'retreat',vid:v.id,type:v.type,x:v.x,z:v.z})
     }
   }
+  function floorAt(v,x=v.x,z=v.z,yaw=v.yaw){
+    const dx=sin(yaw)*2,dz=cos(yaw)*2
+    return max(.04,height(x,z),height(x-dx,z-dz),height(x+dx,z+dz))+.07
+  }
+  function safeAir(v,x,y,z,yaw){
+    for(const k of [-1.85,0,1.85,3.8]){
+      const a=x+sin(yaw)*k,b=z+cos(yaw)*k
+      if(collision(a,y+(k>2?1.68:.2),b,k>2?.47:1.26,k>2?1:2.15))return false
+    }
+    for(const o of s.vehicles)if(v!==o&&o.hp>0&&abs(o.y-y)<3.4&&hypot(o.x-x,o.z-z)<(o.type==='heli'?8.5:4))return false
+    return true
+  }
+  function pilot(v,m,key,dt){
+    const lift=clamp(key.lift||0,-1,1),yaw=clamp(key.mx||0,-1,1)
+    const power=clamp(-(key.mz||0),-1,1)
+    const ground=floorAt(v)
+    v.rpm=approach(v.rpm??0,1,dt*.88)
+    const ready=v.rpm>.65
+    const thrust=ready&&v.y-ground>.42
+    const nextYaw=angle(v.yaw-yaw*dt*1.34)
+    if(ready&&safeAir(v,v.x,v.y,v.z,nextYaw))v.yaw=nextYaw
+    const f=thrust?power*(power<0?15:key.run?49:32):0
+    v.speed=approach(v.speed,f,dt*(thrust?16:30))
+    v.vy=approach(v.vy||0,ready?lift*(lift>0?13:v.y-ground<5?4:10):0,dt*22)
+    const y=clamp(v.y+v.vy*dt,ground,154)
+    if(safeAir(v,v.x,y,v.z,v.yaw))v.y=y
+    else v.vy=0
+    if(v.y<=ground+.03&&v.vy<0)v.vy=0
+    const x=clamp(v.x-sin(v.yaw)*v.speed*dt,-bound,bound)
+    const z=clamp(v.z-cos(v.yaw)*v.speed*dt,-bound,bound)
+    const h=floorAt(v,x,z)
+    if(h<=v.y+.2&&safeAir(v,x,max(h,v.y),z,v.yaw)){
+      v.x=x;v.z=z;v.y=max(v.y,h)
+    }else v.speed=0
+    v.alt=max(0,v.y-floorAt(v));v.grounded=v.alt<.6
+  }
+  function autorotate(v,m,dt){
+    v.rpm=approach(v.rpm??1,v.grounded?0:.66,dt*.52)
+    v.speed=approach(v.speed,0,dt*12)
+    v.vy=approach(v.vy||0,-5.8,dt*8)
+    const y=max(floorAt(v),v.y+v.vy*dt)
+    if(safeAir(v,v.x,y,v.z,v.yaw)){
+      v.y=y;v.alt=v.y-floorAt(v);v.grounded=v.alt<.06
+      if(v.grounded){v.vy=0;v.speed=0}
+    }else if(!v.grounded){
+      m.stuck+=dt
+      const a=m.stuck*1.3
+      for(let k=0;k<12;k++){
+        const b=a+2.4*k,x=v.x+cos(b)*dt*5,z=v.z+sin(b)*dt*5
+        if(!safeAir(v,x,v.y,z,v.yaw))continue
+        v.x=x;v.z=z;break
+      }
+      if(m.stuck>4)damage(v,v.hp,-1)
+    }
+  }
   function crew(v,m,dt,inputs){
     const t=spec[v.type],driver=inputs[v.driver]||{}
+    if(v.type==='heli')pilot(v,m,driver,dt)
+    else{
     const power=clamp(-(driver.mz||0),-1,1)
     const speed=power*(power<0?t.top*.46:driver.run?t.boost:t.top)
     const steer=clamp(driver.mx||0,-1,1)*(v.speed<-.5?1:-1)
     m.turn=approach(m.turn,steer,dt*5.7)
     const rate=(v.type==='apc'?1.72:1.46)*(1-.41*clamp(abs(v.speed)/t.top,0,1))
     motor(v,m,speed,angle(v.yaw+rate*m.turn*dt),dt)
+    }
     ride(s.players[v.driver],v)
     if(v.gunner>=0)ride(s.players[v.gunner],v)
     const id=v.gunner>=0?v.gunner:v.driver,p=s.players[id],input=inputs[id]||{}
     v.aim=p.yaw;v.pitch=p.pitch
-    if(input.fire&&!v.cooling&&m.cool<=0){
+    if(!s.rest&&input.fire&&!v.cooling&&m.cool<=0){
       m.cool=max(.05,m.cool+t.interval)
       v.heat=min(1,v.heat+1/35)
       if(v.heat>.999){v.heat=1;v.cooling=true}
       fireGun(v,id)
     }else if(!input.fire&&!v.cooling)v.heat=max(0,v.heat-dt*.28)
-    if(ram&&abs(v.speed)>6.3){
+    if(ram&&v.type!=='heli'&&abs(v.speed)>6.3){
       for(const b of s.bots)if(b.hp>0&&abs(b.y-v.y)<1.8&&inHull(v,b.x,b.z,.43)){
         if((m.rammed.get(b)||0)>s.clock)continue
         m.rammed.set(b,s.clock+.72)
@@ -445,7 +507,7 @@ export function createVehicles({s,height,collision,trace,emit,fireGun,damagePlay
       else if(v.driver>=0)crew(v,m,dt,inputs)
       else{
         if(!v.cooling)v.heat=max(0,v.heat-dt*.28)
-        if(v.speed)motor(v,m,0,v.yaw,dt)
+        if(v.type==='heli'){if(!v.grounded||v.rpm)autorotate(v,m,dt)}else if(v.speed)motor(v,m,0,v.yaw,dt)
       }
     }
     for(let j=s.wrecks.length-1;j>=0;j--){

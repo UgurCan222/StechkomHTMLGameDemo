@@ -97,6 +97,33 @@ function shadow(root,sx,sz){
  const m=new T.Mesh(new T.PlaneGeometry(sx,sz),new T.MeshBasicMaterial({map:mask,depthWrite:false,transparent:true,opacity:.58,polygonOffset:true,polygonOffsetFactor:-2}))
  m.rotation.x=-PI/2;root.add(m);return m
 }
+// Back-facing shell uses the animated skeleton and the same depth buffer as
+// the body. Cover therefore hides the outline along with the soldier.
+const edgeMaterial=new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,toneMapped:false,
+ vertexShader:`
+ #include <common>
+ #include <skinning_pars_vertex>
+ void main(){
+   #include <beginnormal_vertex>
+   #include <skinbase_vertex>
+   #include <skinnormal_vertex>
+   #include <begin_vertex>
+   #include <skinning_vertex>
+   vec4 pos=modelViewMatrix*vec4(transformed,1.);
+   vec3 n=normalize(normalMatrix*objectNormal);
+   vec4 clip=projectionMatrix*pos;
+   vec2 dir=n.xy/max(.25,length(n.xy));
+   float r=clamp(.0048*clip.w/projectionMatrix[1][1],.006,.09);
+   clip.xy+=dir*r*vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+   clip.z+=.0000018*clip.w;
+   gl_Position=clip;
+ }`,
+ fragmentShader:`void main(){
+   gl_FragColor=vec4(1.8,.012,.015,1.);
+   #include <colorspace_fragment>
+ }`
+})
 export function createSoldier(friendly=false,{heightAt=()=>0,colliders=[],camera=null}={}){
  const root=new T.Group()
  const body=new T.SkinnedMesh(friendly?allied:geometry,suit)
@@ -109,6 +136,11 @@ export function createSoldier(friendly=false,{heightAt=()=>0,colliders=[],camera
  body.castShadow=body.receiveShadow=true
  body.boundingSphere=new T.Sphere(V(0,.93,0),1.23)
  root.add(body)
+ const edge=friendly?null:new T.SkinnedMesh(geometry,edgeMaterial)
+ if(edge){
+   edge.bind(body.skeleton,body.bindMatrix);edge.boundingSphere=body.boundingSphere
+   edge.renderOrder=2;root.add(edge)
+ }
  const gun=new T.Mesh(weaponGeometry,metal);root.add(gun);gun.castShadow=gun.receiveShadow=true
  const muzzle=new T.Sprite(new T.SpriteMaterial({map:flame,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}))
  muzzle.position.set(0,.022,-.605);muzzle.scale.setScalar(.28);muzzle.visible=false;gun.add(muzzle)
@@ -180,6 +212,7 @@ export function createSoldier(friendly=false,{heightAt=()=>0,colliders=[],camera
   const far=camera&&camera.position.distanceToSquared(root.position)>24**2
   const main=friendly?allied:geometry
   body.geometry=far?main.far:main
+  if(edge){edge.geometry=body.geometry;edge.visible=!dead}
   gun.geometry=far?weaponGeometry.far:weaponGeometry
   gun.castShadow=!far
   for(const foot of feet)foot.visible=!far

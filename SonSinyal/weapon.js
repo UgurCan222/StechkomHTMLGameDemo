@@ -5,14 +5,14 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 let parts
 export async function preloadWeapon(){
  const loader=new GLTFLoader()
- parts??=await Promise.all(['carbine','holo'].map(async key=>(await loader.loadAsync(new URL('./assets/gun/'+key+'.glb',import.meta.url).href)).scene))
+ parts??=await Promise.all(['carbine','mp5','m870','awm','holo'].map(async key=>(await loader.loadAsync(new URL('./assets/gun/'+key+'.glb',import.meta.url).href)).scene))
 }
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const Q=()=>new T.Quaternion()
 const {sin,cos,PI}=Math
 const smooth=T.MathUtils.smoothstep
-function adjustArms(rig){
+function adjustArms(rig,slot){
  rig.updateMatrixWorld(true)
  const joint=name=>rig.getObjectByName(name)
  const snap=name=>{
@@ -28,7 +28,7 @@ function adjustArms(rig){
  }
  // Lay the support thumb alongside the left rail.
  const thumb=snap('Bone_L020')
- place(thumb,thumb.p,Q().setFromEuler(new T.Euler(-.96,0,-.18)).multiply(thumb.q))
+ if(!slot)place(thumb,thumb.p,Q().setFromEuler(new T.Euler(-.96,0,-.18)).multiply(thumb.q))
  const vec=V(),w=V(),e=V(),upperP=V(),rotation=Q(),delta=Q(),turn=new T.Euler()
  return (grip,out,slide,tilt)=>{
    const transit=sin(PI*grip)
@@ -71,6 +71,7 @@ function surfaces(rig,sight,intensity){
  patina.wrapS=patina.wrapT=T.RepeatWrapping
  for(const group of [rig,sight])group.traverse(o=>{
    if(!o.isMesh)return
+   if(!o.material.map){o.material.color.set(0x244150);o.material.roughness=.13;o.material.metalness=.74;return}
    o.frustumCulled=false;o.receiveShadow=true
    const m=o.material
    if(seen.has(m))return
@@ -253,23 +254,45 @@ function muzzleLight(origin){
 }
 
 export function createWeapon(camera){
+ const root=new T.Group()
+ camera.add(root)
+ const rigs=[0,1,2,3].map(i=>buildWeapon(root,i,camera))
+ let slot=0,swap=0
+ for(const [i,rig] of rigs.entries())rig.root.visible=!i
+ return {root,get muzzle(){return rigs[slot].muzzle},get port(){return rigs[slot].port},
+   fire(){rigs[slot].fire()},
+   update(dt,options){
+     const index=options.slot||0
+     if(slot!==index){
+       rigs[slot].root.visible=false;slot=index;rigs[slot].root.visible=true
+       rigs[slot].update(1,{});swap=1
+     }
+     swap=Math.max(0,swap-dt*4.25)
+     root.position.y=-.16*swap**2;root.rotation.x=-.32*swap
+     rigs[slot].update(dt,options)
+   }}
+}
+function buildWeapon(parent,slot,camera){
  const root=new T.Group(),gun=new T.Group()
- camera.add(root);root.add(gun)
- const [rig,sight]=parts.map(copyRig)
+ parent.add(root);root.add(gun)
+ const rig=copyRig(parts[slot]),sight=slot<2?copyRig(parts[4]):new T.Group()
  gun.add(rig,sight)
- sight.position.set(0,.255,.161)
+ const h=[.255,.246,.195,.24][slot]
+ sight.position.set(0,h,slot===1?.024:.161)
+ sight.visible=slot<2
  const grab=k=>rig.getObjectByName(k)
  const port=grab('EjectionPort'),muzzle=grab('MuzzleSocket')
- grab('RearIronSight').visible=false
- const leftArm=adjustArms(rig)
+ if(!slot)grab('RearIronSight').visible=false
+ const leftArm=adjustArms(rig,slot)
  root.scale.setScalar(.3)
- const mag=grab('Magazine'),socket=mag.position.clone(),offset=V()
+ const pump=grab('Pump'),pumpZ=pump?.position.z,bolt=grab('ChargingHandle'),boltZ=bolt?.position.z
+ const mag=grab('Magazine')||new T.Group(),socket=mag.position.clone(),offset=V()
  const intensity={value:0}
  surfaces(rig,sight,intensity)
- markings(rig)
+ if(!slot)markings(rig)
  const dot=lens(sight),fx=muzzleLight(muzzle)
  const sightInv=new T.Matrix4(),direction=V(),invRotation=Q()
- let recoil=0,lateral=0,pending=false,phase=0,clock=0
+ let cycle=3,recoil=0,lateral=0,pending=false,phase=0,clock=0
  function fire(){pending=true}
  function update(dt,{ads=0,reload=0,sprint=0,move=0,swayX=0,swayY=0}={}){
    const a=1-ads
@@ -277,7 +300,7 @@ export function createWeapon(camera){
    phase+=dt*move*(8.1+4.2*sprint)
    if(dt>.25){pending=false;recoil=lateral=0}
    recoil*=Math.exp(-dt*22);lateral*=Math.exp(-dt*20)
-   if(pending){recoil=Math.min(1,recoil+.86);lateral=Math.random()-.5}
+   cycle+=dt;if(pending){cycle=0;recoil=Math.min(1.85,recoil+(slot>1?1.75:.86));lateral=Math.random()-.5}
    intensity.value=fx(dt,pending);pending=false
    const grasp=smooth(reload,.04,.23)-smooth(reload,.735,.955)
    const out=smooth(reload,.226,.43)-smooth(reload,.514,.72)
@@ -288,6 +311,12 @@ export function createWeapon(camera){
    offset.set(-.075*clear,-.57*out,.086*clear)
    mag.position.copy(socket).add(offset)
    mag.rotation.x=.18*clear
+   if(pump){
+     const rack=smooth(cycle,.14,.32)-smooth(cycle,.36,.55)
+     pump.position.z=pumpZ+rack*.165
+     offset.set(-.12*load,-.14*load,rack*.165+.12*load)
+   }
+   if(slot===3&&bolt)bolt.position.z=boltZ+.15*(smooth(cycle,.23,.43)-smooth(cycle,.5,.73))
    leftArm(grasp,out,offset,mag.rotation.x)
    const breath=.0038*sin(clock*1.72),walk=move*.013*sin(phase),step=move*.010*sin(phase*2)
    const width=Math.min(1,.21+camera.aspect*.57)
@@ -295,8 +324,8 @@ export function createWeapon(camera){
    const tap=.019*Math.exp(-Math.pow((reload-.73)/.033,2))
    gun.position.set(
      (.34*width+walk+flutter)*a-.031*load,
-     -.255+(-.165+breath+step-.018*swayY)*a-.077*sprint+.118*load+tap-.004*recoil,
-     -.734+.168*ads-.083*load+.063*recoil
+     -h+(-.165+breath+step-.018*swayY)*a-.077*sprint+.118*load+tap-.004*recoil,
+     -.734-(slot===3?.27:slot===2?.13:slot===1?-.02:0)+.168*ads-.083*load+.063*recoil
    )
    gun.rotation.set(
      (.111+breath+.017*swayY+step*.63)*a-.207*sprint+.14*load+recoil*(.015+.035*a)-tap,

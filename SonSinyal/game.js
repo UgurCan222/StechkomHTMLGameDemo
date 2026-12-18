@@ -7,9 +7,13 @@ import {optics,viewDepth} from './optics.js'
 import {effects} from './effects.js'
 import {createFleet} from './fleet.js'
 import {gunOrigin} from './vehicles.js'
+import {guns} from './armory.js'
+import {createDistricts} from './districts.js'
+import {preloadCompanions} from './companions.js'
+import {createCamp} from './camp.js'
 import {LIMIT} from './atlas.js'
 import {waveName} from './director.js'
-import {simulator,radios,crates,dist,clamp,RELOAD,eyeHeight} from './sim.js'
+import {simulator,radios,crates,dist,clamp,eyeHeight} from './sim.js'
 import {audio} from './audio.js'
 import {createHUD} from './hud.js'
 import {controls} from './input.js'
@@ -23,7 +27,7 @@ export function createGame({net,prefs,pause,end,touch}){
   const hud=createHUD(heightAt)
   const input=controls(canvas,touch,prefs,pause)
   const vec=new T.Vector3(),to=new T.Vector3()
-  let fx,post,land,scene,camera,world,weapon,props,fleet,sim,s,friend,units=[],tracers=[],quality=''
+  let camp,districts,fx,post,land,scene,camera,world,weapon,props,fleet,sim,s,friend,units=[],tracers=[],quality=''
   let role='solo',id=0,playing=false,paused=true,waiting=false,over=false,started=false
   let last=0,frame=0,sendAt=0,lastRemote=0,other={},pack=[],round=0,ads=0,sprint=0,runTime=0,recoil=0,bob=0,aim=false,receivedGuest=false,pressed=false
   const now=()=>performance.now()/1000
@@ -49,17 +53,19 @@ export function createGame({net,prefs,pause,end,touch}){
     }
     post?.dispose();post=prefs.quality==='high'?optics(renderer):null
     quality=prefs.quality
-    scene=new T.Scene();camera=new T.PerspectiveCamera(73,innerWidth/innerHeight,.035,650)
+    scene=new T.Scene();camera=new T.PerspectiveCamera(73,innerWidth/innerHeight,.043,2100)
     scene.add(camera);resize()
     world=createWorld(scene,renderer,quality)
     weapon=createWeapon(camera)
     viewDepth(weapon.root)
     fx=effects(scene,heightAt)
     props=createProps(scene,heightAt,radios,crates)
+    districts=createDistricts(scene,heightAt)
     fleet=createFleet(scene,heightAt)
-    land={heightAt,camera,colliders:[...world.colliders,...props.colliders]}
+    land={heightAt,camera,colliders:[...world.colliders,...props.colliders,...districts.colliders]}
     sim=simulator(heightAt,land.colliders,event)
     s=sim.s
+    camp=createCamp(scene,heightAt,sim,input,prefs)
     friend=createSoldier(true,land);scene.add(friend.root);friend.root.visible=false
     units=[]
     const g=new T.BoxGeometry(1,1,1)
@@ -103,14 +109,24 @@ export function createGame({net,prefs,pause,end,touch}){
       const d=dist(p,person)
       const side=(person.x-p.x)*Math.cos(p.yaw)-(person.z-p.z)*Math.sin(p.yaw)
       audio.shot(d,clamp(side/(d||1),-1,1))
+      if(!mounted&&!enemy&&d<12&&e.slot>1)audio.fx(e.slot===2?'pump':'bolt')
       if(mounted&&d<12)audio.fx('mounted')
       if(!enemy&&local){
-        if(!mounted)input.recoil(aim)
+        if(!mounted)input.recoil(aim,guns[e.slot||0].kick)
         recoil=mounted?.4:.85
         if(e.i>=0||e.vehicleHit){hud.hit(e.kill);audio.fx(e.kill?'kill':'hit');if(e.kill&&e.head)hud.notice('TAM İSABET',1.1)}
       }
       if(!enemy&&e.i>=0)units[e.i]?.hit(e)
       if(enemy&&e.hit&&local){hud.hurt(person,p);audio.fx('hurt')}
+    }else if(e.k==='switch'&&local){
+      hud.notice(guns[e.slot].name+'  ·  '+guns[e.slot].mode,.95);audio.fx('click')
+    }else if(e.k==='land'&&local){
+      hud.notice('İNMEK İÇİN ÖNCE YERE KON')
+    }else if(e.k==='depart'){
+      hud.notice('BİRLİKLER YAKLAŞIYOR',1.4)
+    }else if(e.k==='pellet'){
+      if(e.i>=0)units[e.i]?.hit(e)
+      if(local&&e.i>=0)hud.hit(e.kill)
     }else if(e.k==='wave'){
       hud.notice('DALGA '+e.wave+'   /   '+waveName(e.wave).toLocaleUpperCase('tr'),2.7)
       audio.fx('radio')
@@ -119,12 +135,12 @@ export function createGame({net,prefs,pause,end,touch}){
     }else if(e.k==='board'){
       const v=s.vehicles.find(v=>v.id===e.vid)
       if(local&&v){
-        if(v.driver===id)input.face(v.yaw)
-        hud.notice((e.stolen?'ELE GEÇİRİLDİ   /   ':'')+(v.driver===id?'SÜRÜCÜ':'NİŞANCI'),2)
+        input.face(v.yaw,v.type==='heli'?-.16:-.055)
+        hud.notice((e.stolen?'ELE GEÇİRİLDİ   /   ':'')+(v.driver===id?v.type==='heli'?'PİLOT':'SÜRÜCÜ':'NİŞANCI'),2)
       }else if(v?.driver===id)hud.notice('ARKADAŞIN SİLAHI DEVRALDI')
       audio.fx('click')
     }else if(e.k==='disabled'){
-      hud.notice('ARAÇ DURDU   ·   YAKLAŞ VE E İLE ELE GEÇİR',3)
+      hud.notice(s.vehicles.find(v=>v.id===e.vid)?.type==='heli'?'ZORUNLU İNİŞ   ·   E İLE ELE GEÇİR':'ARAÇ DURDU   ·   YAKLAŞ VE E İLE ELE GEÇİR',3)
     }else if(e.k==='ram'&&local){
       audio.fx('kill');hud.hit(true)
     }else if(e.k==='retreat'){
@@ -173,8 +189,8 @@ export function createGame({net,prefs,pause,end,touch}){
       camera.rotation.set(pitch+.004*recoil,yaw,0,'YXZ')
       camera.fov=43
     }else{
-      const reach=ride.type==='boat'?10.8:10.2
-      const lift=3.5
+      const reach=ride.type==='heli'?18.5:ride.type==='boat'?10.8:10.2
+      const lift=ride.type==='heli'?6.6:3.5
       const cx=a*c*reach,cz=b*c*reach,cy=lift-Math.sin(pitch)*reach
       const length=Math.hypot(cx,cy,cz)
       const r=sim.trace(ride.x,origin.y+.34,ride.z,cx/length,cy/length,cz/length,length)
@@ -210,8 +226,10 @@ export function createGame({net,prefs,pause,end,touch}){
     const p=s.players[id],mate=s.players[1-id]
     if(!p)return
     const ride=p.vid&&s.vehicles.find(v=>v.id===p.vid)
+    const w=guns[p.slot]
+    input.equip(p.slot,ride?.type==='heli',!ride&&p.slot===3&&aim)
     const fade=1-Math.exp(-dt*15)
-    aim=!!(keys.aim&&!p.reload&&(!keys.arc||ride)&&!p.throwCd&&p.hp)
+    aim=!!(!s.rest&&keys.aim&&!p.reload&&(!keys.arc||ride)&&!p.throwCd&&p.hp)
     ads=lerp(ads,+aim,fade);sprint=lerp(sprint,+p.run,fade);recoil*=Math.exp(-dt*14)
     runTime+=dt*(p.run?13:9)*p.move
     bob=lerp(bob,p.move*(1-ads),fade)
@@ -222,11 +240,11 @@ export function createGame({net,prefs,pause,end,touch}){
       camera.position.set(p.x,Math.max(.38,p.y+(p.hp?eyeHeight(p):.45)+Math.sin(runTime*2)*.026*bob),p.z)
       const kick=fx.shake*.042
       camera.rotation.set(p.pitch+.009*recoil+kick*Math.sin(s.clock*74),p.yaw+kick*Math.cos(s.clock*58),.006*bob*Math.sin(runTime)+(p.hp?0:.44),'YXZ')
-      camera.fov=73-21*ads+4*sprint
+      camera.fov=73-(73-w.aim)*ads+4*sprint
       camera.updateProjectionMatrix();camera.updateMatrixWorld()
     }
-    weapon.root.visible=!!p.hp&&!ride
-    if(!ride)weapon.update(dt,{ads,reload:p.reload?1-p.reload/RELOAD:0,move:bob,sprint:Math.max(sprint,keys.arc?.86:Math.min(1,p.throwCd*2.1)),swayX:keys.swayX||0,swayY:keys.swayY||0})
+    weapon.root.visible=!!p.hp&&!ride&&!s.rest&&!(p.slot===3&&ads>.82)
+    if(!ride)weapon.update(dt,{slot:p.slot,ads,reload:p.reload?1-p.reload/w.reload:0,move:bob,sprint:Math.max(sprint,keys.arc?.86:Math.min(1,p.throwCd*2.1)),swayX:keys.swayX||0,swayY:keys.swayY||0})
     if(mate&&!mate.vid)showSoldier(friend,mate,dt,true);else friend.root.visible=false
     for(const [i,b] of s.bots.entries()){
       if((!b.hp&&(b.retired||s.clock-b.fell>7))||dist(p,b)>155){
@@ -238,9 +256,10 @@ export function createGame({net,prefs,pause,end,touch}){
       o.material.opacity=clamp(o.ttl*10,0,.9);o.ttl-=dt
       if(o.ttl<=-.02)o.visible=false
     }
-    fx.update(dt,s,p,!ride&&keys.arc&&p.hp&&p.frags&&!p.throwCd&&!p.reload?sim.trajectory(p):null)
+    fx.update(dt,s,p,!s.rest&&!ride&&keys.arc&&p.hp&&p.frags&&!p.throwCd&&!p.reload?sim.trajectory(p):null)
     world.update(dt,s.clock,camera)
     props.update(dt,s.clock,s.active,s.taken,s.broken,p)
+    districts.update(dt,s.clock,camera)
     fleet.update(dt,s,camera)
     if(ride&&hideRide){
       const gun=fleet.gun(ride.id)
@@ -248,7 +267,7 @@ export function createGame({net,prefs,pause,end,touch}){
     }
     let heli=0,motor=0,engine
     for(const v of s.vehicles){
-      if(v.type==='heli')heli=Math.max(heli,1-dist(p,v)/116)
+      if(v.type==='heli')heli=Math.max(heli,(v.rpm??1)*(1-dist(p,v)/145))
       else if(v.team==='enemy'||v.driver>=0){
         const power=1-dist(p,v)/47
         if(power>motor){motor=power;engine=v}
@@ -257,13 +276,14 @@ export function createGame({net,prefs,pause,end,touch}){
     audio.rotor(paused?0:heli)
     audio.engine(paused?0:motor,engine?.speed,engine?.type==='boat')
     hud.update(dt,s,id,camera,ads,net.code,waiting,keys)
+    camp.update(dt,s,id,camera,keys,paused)
     if(post)post.render(scene,camera,fx.flash)
     else renderer.render(scene,camera)
   }
   function fresh(){
     over=false;ads=sprint=runTime=bob=recoil=0;other={};pack=[];sendAt=0
     for(const model of [...units,friend]){model.root.visible=false;model.update(1,{dead:false})}
-    fleet.reset();fx.reset();for(const o of tracers)o.visible=false
+    camp.reset();fleet.reset();fx.reset();for(const o of tracers)o.visible=false
     weapon.update(1,{});pressed=false;input.reset();hud.reset()
   }
   function snapshot(){
@@ -292,6 +312,8 @@ export function createGame({net,prefs,pause,end,touch}){
         p.crouch=clamp(Number(b.crouch)||0,0,1)
         p.run=clamp(b.run,0,1);p.move=clamp(b.move,0,1)
         for(const k of ['use','reload','heal','tap','toggle','throwing','ping','next'])other[k]=!!(other[k]||b[k])
+        if(Number.isInteger(b.slot)&&b.slot>0&&b.slot<=4)other.slot=b.slot
+        other.lift=clamp(Number(b.lift)||0,-1,1)
         other.mx=clamp(Number(b.mx)||0,-1,1)
         other.mz=clamp(Number(b.mz)||0,-1,1)
         other.run=!!b.boost
@@ -327,7 +349,7 @@ export function createGame({net,prefs,pause,end,touch}){
       return keys
     }
     if(!id){
-      if(t-lastRemote>.35){other.fire=other.run=false;other.mx=other.mz=0}
+      if(t-lastRemote>.35){other.fire=other.run=false;other.mx=other.mz=other.lift=0}
       if(other.fired)other.fire=true
       other.fired=false
     }
@@ -335,10 +357,11 @@ export function createGame({net,prefs,pause,end,touch}){
     const p=s.players[id]
     if(p.vid&&p.seat==='driver'&&!paused){
       const v=s.vehicles.find(o=>o.id===p.vid)
-      if(v&&(keys.jump||(!keys.aim&&!keys.fire&&Math.abs(keys.swayX||0)<.12&&Math.abs(v.speed)>1))){
+      const center=v?.type==='heli'?keys.reload:keys.jump
+      if(v&&(center||(!keys.aim&&!keys.fire&&Math.abs(keys.swayX||0)<.12&&(Math.abs(v.speed)>1||v.type==='heli'&&keys.mx)))){
         const angle=Math.atan2(Math.sin(v.yaw-p.yaw),Math.cos(v.yaw-p.yaw))
-        keys.yaw+=angle*(keys.jump?1:1-Math.exp(-dt*4.5))
-        keys.pitch=keys.jump?-.055:keys.pitch
+        keys.yaw+=angle*(center?1:1-Math.exp(-dt*4.5))
+        keys.pitch=center?-.055:keys.pitch
         input.face(keys.yaw,keys.pitch)
       }
     }
@@ -347,14 +370,15 @@ export function createGame({net,prefs,pause,end,touch}){
       sim.move(p,keys,step)
       if(!id)sim.tick(step,[keys,other])
       keys.jump=false
+      if(!id)keys.slot=other.slot=0
       if(!id)for(const k of ['use','heal','reload','toggle','tap','throwing','ping','next'])keys[k]=other[k]=false
     }
     if(id){
       const {x,y,z,yaw,pitch,move,run}=p
-      if(t>=sendAt||keys.next||keys.tap||keys.toggle||keys.ping||keys.throwing||keys.use||keys.heal||keys.reload||!!keys.fire!==pressed){
+      if(t>=sendAt||keys.slot||keys.next||keys.tap||keys.toggle||keys.ping||keys.throwing||keys.use||keys.heal||keys.reload||!!keys.fire!==pressed){
         const {aim,fire,use,heal,reload,tap,toggle,throwing,ping}=keys
         pressed=!!fire
-        net.send({t:'move',r:round,p:{x,y,z,yaw,pitch,move,run,vid:p.vid,mx:keys.mx,mz:keys.mz,boost:keys.run,next:keys.next,crouch:p.crouch,aim,fire,use,heal,reload,tap,toggle,throwing,ping}})
+        net.send({t:'move',r:round,p:{x,y,z,yaw,pitch,move,run,vid:p.vid,mx:keys.mx,mz:keys.mz,boost:keys.run,slot:keys.slot,lift:keys.lift,next:keys.next,crouch:p.crouch,aim,fire,use,heal,reload,tap,toggle,throwing,ping}})
         sendAt=t+1/35
       }
     }else if(role==='host'){
@@ -377,7 +401,7 @@ export function createGame({net,prefs,pause,end,touch}){
     if(s.outcome)finish()
   },125)
   function stop(){
-    playing=started=false;cancelAnimationFrame(frame);paused=true;receivedGuest=false
+    camp?.reset();playing=started=false;cancelAnimationFrame(frame);paused=true;receivedGuest=false
     input.disable();audio.ambience(false);audio.rotor(0);audio.engine(0)
   }
   function resume(){
@@ -392,7 +416,7 @@ export function createGame({net,prefs,pause,end,touch}){
     async start(mode,restart){
       const keep=restart&&receivedGuest&&net.connected
       stop();role=mode;id=+(role==='guest');receivedGuest=keep
-      await Promise.all([preloadSoldiers(),preloadWeapon()])
+      await Promise.all([preloadSoldiers(),preloadWeapon(),preloadCompanions()])
       setup();fresh()
       round=Math.floor(Math.random()*1e8);sim.reset(id||keep)
       waiting=!!id

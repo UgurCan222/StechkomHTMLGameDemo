@@ -46,4 +46,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
+Additional first-person assets for Son Sinyal
+Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+MP5 Submachine Gun by Rotuma
+https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24
+AWM by erhanmatur
+https://sketchfab.com/3d-models/awm-bacc05ad5c074c9daa3aa7ca02766a6c
+FPS Arms remington (shotgun) by ccransh, Remington 870 by tris09
+https://sketchfab.com/3d-models/fps-arms-remington-shotgun-e68ef617fe8a48cca8610d016ffd5881
+FPS animations sniper rifle by ccransh
+https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31
+The arm and optics credits above also apply. Adapted from the rigged
+versions by cktang88 and contributors at https://github.com/cktang88/3d-fps
+Converted and repacked for this game. New weapon poses, movement, lighting,
+reloads, recoil and sight behaviour are generated at runtime.

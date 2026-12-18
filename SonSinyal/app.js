@@ -2,10 +2,11 @@ import {createNetwork} from './net.js'
 import {audio} from './audio.js'
 const $=id=>document.getElementById(id)
 const touch=matchMedia('(pointer:coarse)').matches
-let prefs={volume:.55,sensitivity:1,quality:touch?'low':'high',mute:false}
+let prefs={voice:true,volume:.55,sensitivity:1,quality:touch?'low':'high',mute:false}
 try{Object.assign(prefs,JSON.parse(localStorage.sonSinyal||'{}'))}catch{}
 const save=()=>{
   try{localStorage.sonSinyal=JSON.stringify(prefs)}catch{}
+  if(prefs.mute||!prefs.voice)audio.stopDialogue()
   audio.setVolume(prefs.mute?0:prefs.volume)
   $('sound').firstElementChild.innerHTML='<use href="#i-'+(prefs.mute?'muted':'audio')+'"/>'
 }
@@ -62,6 +63,7 @@ $('full').onclick=async()=>{
 const btn=(label,id,css='action')=>'<button class="'+css+'" id="'+id+'">'+label+'</button>'
 const main=(label,id)=>btn(label,id,'action primary')
 function show(key,head,html,footer='GERİ',onback=back){
+  if(page==='settings'||key==='pause')audio.stopDialogue()
   page=key;overlay.hidden=false
   panel.innerHTML='<div class="eyebrow">SON SİNYAL &nbsp; // &nbsp; '+(role==='solo'?'TEK OYUNCU':role?'İKİ OYUNCU':'STECHKOM')+'</div><h2>'+head+'</h2><div class="stack">'+html+'<p id="feedback" role="status"></p>'+(footer?btn(footer,'back','sub'):'')+'</div>'
   if(footer)$('back').onclick=onback
@@ -73,23 +75,33 @@ function message(title,text,fn){
 }
 function hide(){page='';overlay.hidden=true;panel.innerHTML=''}
 function menu(){
+  audio.stopDialogue()
   ticket++;game?.stop();net.close();role='';peerReady=false
   best();hide();$('game').hidden=true;cover.hidden=nav.hidden=false
   if(location.hash)history.replaceState({},'',location.pathname+location.search)
 }
 function back(){if(game?.playing)pause();else menu()}
 function keys(){
-  const list=[['Hareket','W A S D'],['Koş / Zıpla','Shift / Boşluk'],['Ateş / Nişan','Sol / Sağ tık'],['Şarjör / Atış modu','R / V'],['Çömel / Ayağa kalk','C'],['Bomba nişan al / Fırlat','G bas / bırak'],['Konum işaretle','Q'],['Ele geçir / Bin / İn','E'],['Sür / Hızlan','WASD / Shift'],['Aracın önüne bak','Boşluk'],['Karakol / İkmal / Canlandır','E'],['Harita','M'],['Molayı bitir','N'],['İlk yardım','H'],['Menü','Esc']]
-  show('keys','KONTROLLER','<p>Dalgalar gittikçe kalabalıklaşır. Bot ve zırhlıları ele geçirmek için yanlarına git ve E’ye bas. Ateş ederek durdurduğun araçları da alabilirsin. İlk binen sürer, ikinci binen ateş eder. Tek başınaysan ikisini de yaparsın.</p><div>'+list.map(([k,v])=>'<div class="key">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(touch?'<p>Soldaki çubukla yürü, sağda sürükleyerek bak. ADS nişan alır, + iyileştirir. G ile bombayı hedefleyip bırak, C ile çömel.</p>':''))
+  const list=[['Hareket','W A S D'],['Koş / Zıpla','Shift / Boşluk'],['Ateş / Nişan','Sol / Sağ tık'],['Şarjör / Atış modu','R / V'],['M4A1 / MP5 / M870 / AWM','1 / 2 / 3 / 4'],['Çömel / Ayağa kalk','C'],['Bomba nişan al / Fırlat','G bas / bırak'],['Konum işaretle','Q'],['Ele geçir / Bin / İn','E'],['Sür / Hızlan','WASD / Shift'],['Bot ve zırhlıda öne bak','Boşluk'],['Helikopter yüksel / alçal','Boşluk / C'],['Helikopterde öne bak','R'],['Karakol / İkmal / Canlandır','E'],['Harita','M'],['Sonraki dalga · Oda sahibi','N'],['Sarıl / Sohbet / Ada bilgisi','F / J / K'],['Mesaj yaz / Gönder','T / Enter'],['Konuştuğun kişiyi değiştir · Tek oyuncu','L'],['Sohbeti gizle / göster','B'],['İlk yardım','H'],['Menü','Esc']]
+  show('keys','KONTROLLER','<p>Kumsaldan güneybatıya giden yolu takip et. Batıya dönünce Kartal Üssü’nün girişini göreceksin. Pistteki helikopteri E ile al. Hasar verip yere indirdiğin düşman helikopterlerini de kullanabilirsin. İlk binen sürer, ikinci binen ateş eder. Tek başınaysan ikisini de yaparsın.</p><div>'+list.map(([k,v])=>'<div class="key">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(touch?'<p>Soldaki çubukla yürü, sağda sürükleyerek bak. ADS nişan alır, + iyileştirir. G ile bombayı hedefleyip bırak, C ile çömel.</p>':''))
 }
 function settings(){
-  show('settings','AYARLAR','<label>Görüntü kalitesi<select id="quality"><option value="high">Yüksek</option><option value="medium">Orta</option><option value="low">Düşük</option></select></label><label>Hassasiyet<input id="sens" type="range" min=".2" max="2.5" step=".05"></label><label>Ses düzeyi<input id="vol" type="range" min="0" max="1" step=".05"></label><button class="sub" id="restore">VARSAYILANA DÖN</button><div class="credits"><a href="assets/gun/CREDITS.txt" target="_blank" rel="noopener">Silah ve eller</a><a href="assets/soldiers/CREDITS.txt" target="_blank" rel="noopener">Askerler</a><a href="assets/world/CREDITS.txt" target="_blank" rel="noopener">Ada</a></div>','BİTTİ')
+  show('settings','AYARLAR','<label>Görüntü kalitesi<select id="quality"><option value="high">Yüksek</option><option value="medium">Orta</option><option value="low">Düşük</option></select></label><label>Hassasiyet<input id="sens" type="range" min=".2" max="2.5" step=".05"></label><label>Ses düzeyi<input id="vol" type="range" min="0" max="1" step=".05"></label><label>Türkçe diyalog sesi<select id="voice"><option value="yes">Açık</option><option value="no">Kapalı</option></select></label><div id="samples"><button class="sub" id="adaVoice">▶ ADA</button><button class="sub" id="denizVoice">▶ DENİZ</button></div><button class="sub" id="restore">VARSAYILANA DÖN</button><div class="credits"><a href="assets/gun/CREDITS.txt" target="_blank" rel="noopener">Silah ve eller</a><a href="assets/soldiers/CREDITS.txt" target="_blank" rel="noopener">Askerler</a><a href="assets/world/CREDITS.txt" target="_blank" rel="noopener">Adalar</a><a href="assets/companions/CREDITS.txt" target="_blank" rel="noopener">Ada ve Deniz</a><a href="assets/voices/CREDITS.txt" target="_blank" rel="noopener">Sesler</a></div>','BİTTİ')
+  $('voice').value=prefs.voice?'yes':'no'
+  $('voice').onchange=e=>{prefs.voice=e.target.value==='yes';save()}
+  const preview=(who,id)=>{
+    if(prefs.mute||!prefs.volume){$('feedback').textContent='Örneği dinlemek için ses düzeyini yükselt.';return}
+    $('feedback').textContent=''
+    audio.unlock();audio.dialogue(who,id)
+  }
+  $('adaVoice').onclick=()=>preview(0,1)
+  $('denizVoice').onclick=()=>preview(1,4)
   $('quality').value=prefs.quality
   $('quality').onchange=e=>{prefs.quality=e.target.value;save();game?.resize();if(game?.playing)$('feedback').textContent='Çözünürlük değişti. Ada ayrıntıları yeni oyunda güncellenir.'}
   $('sens').value=prefs.sensitivity;$('vol').value=prefs.mute?0:prefs.volume
   $('sens').oninput=e=>{prefs.sensitivity=+e.target.value;save()}
   $('vol').oninput=e=>{prefs.volume=+e.target.value;prefs.mute=!prefs.volume;save()}
-  $('restore').onclick=()=>{Object.assign(prefs,{volume:.55,sensitivity:1,mute:false,quality:touch?'low':'high'});save();game?.resize();settings()}
+  $('restore').onclick=()=>{Object.assign(prefs,{voice:true,volume:.55,sensitivity:1,mute:false,quality:touch?'low':'high'});save();game?.resize();settings()}
 }
 function pause(){
   if(!game?.playing)return
@@ -112,7 +124,7 @@ function end(s,id){
 }
 function multi(){
   role='host'
-  show('multi','İKİ OYUNCU','<p>Bir oda kur ve altı karakterli kodu arkadaşına gönder. Aynı bota veya zırhlıya binin. Biriniz sürerken diğeriniz silahı kullansın.</p>'+main('ODA KUR','host')+btn('KODLA KATIL','join'))
+  show('multi','İKİ OYUNCU','<p>Bir oda kur ve altı karakterli kodu arkadaşına gönder. Aynı helikoptere, bota veya zırhlıya binin. Biriniz sürerken diğeriniz silahı kullansın.</p>'+main('ODA KUR','host')+btn('KODLA KATIL','join'))
   $('host').onclick=()=>connect(true)
   $('join').onclick=()=>join()
 }
@@ -173,7 +185,7 @@ function lobby(){
 async function start(restart=false){
   const t=++ticket
   nav.hidden=true
-  show('loading','KARANLIK KOY','<p>Piyade, zırhlı, bot ve helikopter saldırılarına dayan. Başlangıç kıyısında bir bot var. E ile bin, M ile haritayı aç.</p><div class="progress"></div><small id="loadingState">ADA VE MODELLER YÜKLENİYOR</small>','')
+  show('loading','KARANLIK ADALARI','<p>M ile haritayı aç. Batıdaki Kartal Üssü’nde iki helikopter var. E ile bin, Boşluk ile yüksel, C ile alçal. Dalga sonunda hazır olduğunda N’ye bas.</p><div class="progress"></div><small id="loadingState">ADA VE MODELLER YÜKLENİYOR</small>','')
   try{
     const module=await import('./game.js')
     if(t!==ticket)return
@@ -190,6 +202,7 @@ async function start(restart=false){
 $('multi').onclick=multi;$('solo').onclick=()=>{role='solo';start()};$('settings').onclick=settings;$('keys').onclick=keys
 $('pauseButton').onclick=pause
 addEventListener('keydown',e=>{
+  if(e.target?.id==='say')return
   if((e.code==='Escape'||e.code==='KeyP'&&game?.playing)&&!e.repeat){
     if(page==='pause')resume()
     else if(page&&page!=='end'&&page!=='loading')$('back')?.click()

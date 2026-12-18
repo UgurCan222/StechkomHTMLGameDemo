@@ -206,3 +206,56 @@ body.lock #pauseButton{display:none}
  #best{font-size:.64rem}
  #atlas small{font-size:.55rem}
 }
+#scope{inset:0;display:grid;place-items:center;background:radial-gradient(circle,#0000 30vmin,#0007 41.3vmin,#0a0e0e 41.6vmin,#010202 42.2vmin)}
+#scope>div{width:83vmin;height:83vmin;border-radius:50%;background:linear-gradient(to right,transparent calc(50% - .7px),#000 50%,transparent calc(50% + .7px)),linear-gradient(to bottom,transparent calc(50% - .7px),#000 50%,transparent calc(50% + .7px)),radial-gradient(circle,#ff4322 1.5px,transparent 2px);display:grid;place-items:center}
+#scope>div:before,#scope>div:after{content:'';grid-area:1/1;background:repeating-linear-gradient(90deg,#121918 0 1px,transparent 1px 2vmin);width:36vmin;height:1.1vmin}
+#scope>div:after{transform:rotate(90deg)}
+#loadout{top:calc(var(--y) + var(--radar) + 9px);right:var(--x);background:#03211fcc;padding:5px 9px;font-size:.7rem}
+#camp{left:50%;transform:translateX(-50%);bottom:var(--y);width:min(50vw,570px);border-left:3px solid var(--b);padding:15px 21px;background:linear-gradient(102deg,#03171bf5,#0c2529e6);box-shadow:0 8px 30px #03171b4d;pointer-events:auto}
+#camp header{display:flex;justify-content:space-between;align-items:center;color:var(--b);letter-spacing:.09em}
+#camp header small{color:#ffc9ad;font-size:.7rem}
+#camp p{font:16px/1.36 Arial,sans-serif;margin:8px 0 13px;text-shadow:none;min-height:2.72em}
+#responses,#talk{display:flex;gap:7px}
+#camp button{background:#d2fff511;color:#fcfaef;border:1px solid #cfefef40;padding:7px 9px;font-size:1rem;flex:1;letter-spacing:.02em}
+#camp button:hover,#camp button:focus{background:#80ffdd33;border-color:var(--b)}
+#camp [data-reply="0"]{border-color:#ffaf7c80;color:#ffccab}
+#say{font:16px Arial;width:76%;padding:7px;background:#031114;color:white;border:1px solid var(--b);user-select:text;-webkit-user-select:text}
+#touch [data-key=change]{bottom:5%;right:calc(4vw + 14px);font-size:.89rem;width:42px;height:42px}
+#touch #nextWave{top:var(--y);left:50%;transform:translateX(-50%);border-radius:2px;background:#e86f30;color:#051417;width:110px;height:36px}
+@media(max-height:590px),(max-width:780px){
+ #loadout{display:none}
+ #camp{width:min(82vw,460px);padding:7px 11px;bottom:8px}
+ #camp header{font-size:1rem}#camp header small{font-size:.56rem}
+ #camp p{font-size:13px;margin:4px 0 6px;min-height:0}
+ #camp button{padding:5px 4px;font-size:.9rem}
+}
+@media(pointer:coarse){
+ #loadout,.inCamp #touch :is([data-key=aim],[data-key=fire],[data-key=change],[data-key=KeyG],[data-key=KeyH],[data-key=KeyR]){display:none}
+ .inCamp #touch [data-key=KeyC]{display:none}
+ .inCamp #touch [data-key=KeyE]{right:4vw;bottom:9%}
+ #camp{width:min(56vw,500px)}
+}
+@media(pointer:coarse) and (max-width:540px){#camp{bottom:25%;width:96vw}#touch #nextWave{top:21%}}
+.atRest #prompt{top:29%}
+.atRest #help,.atRest #mag,.atRest #waypoints{display:none}
+.atRest #camp button{white-space:nowrap}
+@media(max-width:950px){#camp{width:min(83vw,520px)}#camp button{font-size:.91rem;padding:6px 3px}}
+@media(max-width:490px){#responses{flex-wrap:wrap}#camp button{font-size:.83rem;padding:5px 4px}}
+.credits{flex-wrap:wrap;gap:12px 19px}
+#compass{top:var(--y);left:50%;transform:translateX(-50%);display:grid;text-align:center;min-width:200px;padding:7px 22px 9px;background:linear-gradient(90deg,transparent,#071719ab 23%,#071719ab 77%,transparent)}
+#compass span{font:.74rem Plex,monospace;color:var(--b);letter-spacing:.11em;white-space:pre}
+#compass b{font:1.21rem Barlow,sans-serif;letter-spacing:.025em;margin:2px 0 5px}
+#compass small{height:5px;background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 10px);mask-image:linear-gradient(90deg,transparent,black 40%,black 60%,transparent)}
+#compass small:after{content:'';position:absolute;bottom:8px;left:50%;width:2px;height:9px;background:var(--a)}
+@media(max-width:740px),(max-height:490px){#compass{display:none}}
+@media(max-width:920px){.atRest #vitals{display:none}}
+@media(pointer:coarse) and (orientation:landscape){#camp{width:54vw}.inCamp #touch [data-key=Space]{display:none}}
+#samples{display:flex;gap:10px}#samples button{flex:1;border:1px solid #b4e0ea44;padding:10px;color:var(--b)}
+@media(pointer:coarse){
+ #touch [data-key=change]{right:calc(4vw + 72px);bottom:calc(30% + 59px)}
+ #touch [data-key=KeyG]{right:calc(4vw + 155px);bottom:calc(30% + 37px)}
+}
+@media(pointer:coarse) and (max-width:520px){
+ #touch [data-key=KeyG]{right:calc(4vw + 91px);bottom:calc(30% + 55px)}
+ #touch [data-key=change]{right:calc(4vw + 91px);bottom:calc(30% + 110px)}
+}

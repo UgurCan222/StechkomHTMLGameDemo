@@ -1,17 +1,19 @@
 import {clamp} from './sim.js'
 export function controls(canvas,touch,prefs,onPause){
   const keys=new Set(),trigger=new Set()
-  let map=false,crouch=0,horiz=0,vert=0,enabled=false,drag=false,pending=false
+  let slot=0,armed=0,fly=false,zoom=1,map=false,crouch=0,horiz=0,vert=0,enabled=false,drag=false,pending=false
   let yaw=-.11,pitch=-.035,swayX=0,swayY=0
   function look(dx,dy){
-    const scale=.00205*prefs.sensitivity*(keys.has('aim')?.56:1)*(touch?1.82:1)
+    const scale=zoom*.00205*prefs.sensitivity*(keys.has('aim')?.56:1)*(touch?1.82:1)
     yaw-=clamp(dx,-350,350)*scale;pitch=clamp(pitch-dy*scale,-1.39,1.39)
     swayX=clamp(swayX+dx*.023,-1,1);swayY=clamp(swayY+dy*.023,-1,1)
   }
   function clear(){keys.clear();trigger.clear();horiz=vert=0;drag=false}
   function press(k){
     if(k==='KeyM')map=!map
-    if(k==='KeyC')crouch=1-crouch
+    if(k==='KeyC'&&!fly)crouch=1-crouch
+    if(/^Digit[1-4]$/.test(k))slot=+k.slice(-1)
+    if(k==='change')slot=(armed+1)%4+1
     if(k.startsWith('Shift')||k==='Space')crouch=0
     keys.add(k);trigger.add(k)
   }
@@ -36,11 +38,12 @@ export function controls(canvas,touch,prefs,onPause){
   })
   addEventListener('blur',()=>{clear();if(enabled)onPause()})
   addEventListener('keydown',e=>{
-    if(!enabled||e.repeat)return
+    if(!enabled||e.repeat||e.target?.id==='say')return
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
     press(e.code)
   })
   addEventListener('keyup',e=>release(e.code))
+  canvas.addEventListener('wheel',e=>{if(enabled&&!fly&&e.deltaY){e.preventDefault();slot=(armed+(e.deltaY>0?1:3))%4+1}},{passive:false})
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('mousedown',e=>{
     if(!enabled||touch)return
@@ -84,15 +87,17 @@ export function controls(canvas,touch,prefs,onPause){
   }
   const held=k=>+keys.has(k)
   function read(dt){
+    const pick=slot;slot=0
+    if(document.activeElement?.id==='say'){clear();return {mx:0,mz:0,yaw,pitch}}
     const once=k=>trigger.delete(k)
     if(!enabled)return {mx:0,mz:0,yaw,pitch}
     yaw+=dt*1.85*(held('ArrowLeft')-held('ArrowRight'))
     pitch=clamp(pitch+dt*1.4*(held('ArrowUp')-held('ArrowDown')),-1.39,1.39)
     swayX*=Math.exp(-dt*12);swayY*=Math.exp(-dt*12)
     const tap=once('fire')
-    return {tap,map,next:once("KeyN"),crouch,throwing:once('throw'),arc:held('KeyG'),toggle:once('KeyV'),ping:once('KeyQ'),mx:horiz+held('KeyD')-held('KeyA'),mz:vert+held('KeyS')-held('KeyW'),yaw,pitch,
+    return {tap,map,slot:pick,lift:held('Space')-held('KeyC'),next:once("KeyN"),crouch,throwing:once('throw'),arc:held('KeyG'),toggle:once('KeyV'),ping:once('KeyQ'),mx:horiz+held('KeyD')-held('KeyA'),mz:vert+held('KeyS')-held('KeyW'),yaw,pitch,
       aim:held('aim'),fire:!held('KeyG')&&(tap||held('fire')),run:held('ShiftLeft')||held('ShiftRight')||Math.hypot(horiz,vert)>.9,
       jump:once('Space'),use:once('KeyE'),heal:once('KeyH'),reload:once('KeyR'),swayX,swayY}
   }
-  return {read,disable,enable(){enabled=true;lock()},face(y,a=-.055){yaw=y;pitch=a},reset(){clear();map=false;crouch=0;yaw=-.11;pitch=-.035},recoil(aim){pitch=Math.min(1.38,pitch+(aim?.0025:.005));yaw+=(Math.random()-.5)*.004}}
+  return {read,disable,clear,stand(){crouch=0},equip(i,helicopter,scope){armed=i;fly=helicopter;zoom=scope?.29:1;if(fly)crouch=0},enable(){enabled=true;lock()},face(y,a=-.055){yaw=y;pitch=a},reset(){clear();slot=0;map=false;crouch=0;yaw=-.11;pitch=-.035},recoil(aim,kick=1){pitch=Math.min(1.38,pitch+(aim?.0025:.005)*kick);yaw+=(Math.random()-.5)*.004}}
 }

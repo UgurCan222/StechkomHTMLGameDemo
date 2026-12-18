@@ -1,4 +1,4 @@
-// All samples and reflections are synthesized locally. Time is in seconds.
+// Effects and reflections are synthesized locally. Dialogue uses bundled audio. Time is in seconds.
 let ctx, mix, volume = .75, output, echo, hiss;
 let outdoors = false, shore, birds, rotorLevel = 0, helicopter;
 const rifles = [];
@@ -259,6 +259,14 @@ function score(win) {
 function fx(name) {
   if (!ctx || !volume) return;
   switch (name) {
+    case 'pump':
+      tone(87,24,.36,.45);rustle(530,1.1,1.27,.37)
+      clack(.19,.74,.91);clack(.4,.9,.73)
+      break
+    case 'bolt':
+      tone(137,36,.41,.79);rustle(510,.88,.91,.72,.1,.003,echo,151)
+      clack(.31,.88,.75);clack(.66,1.05,.8)
+      break
     case 'mounted':
       tone(107,37,.3,.22)
       rustle(720,.82,.55,.17)
@@ -380,4 +388,51 @@ function unlock() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 
-export const audio = { unlock, setVolume, ambience, shot, fx, rotor, engine };
+// Dialogue is always spoken by the matching character. Never use a system TTS fallback.
+let voice,sequence=0
+const clips=new Map()
+function stopDialogue(){
+  sequence++
+  if(voice){
+    const {node,level}=voice
+    level.gain.setTargetAtTime(0,ctx.currentTime,.012)
+    node.stop(ctx.currentTime+.055)
+    voice=null
+  }
+}
+async function dialogue(who,id,radio=false){
+  stopDialogue()
+  if(!ctx||!volume)return
+  const ticket=sequence
+  const key=(who?'deniz':'ada')+String(id).padStart(2,'0')
+  try{
+    if(!clips.has(key)){
+      const url=new URL('./assets/voices/'+key+'.mp3',import.meta.url)
+      clips.set(key,fetch(url).then(r=>{
+        if(!r.ok)throw Error('audio')
+        return r.arrayBuffer()
+      }).then(bytes=>ctx.decodeAudioData(bytes)))
+      if(clips.size>12)clips.delete(clips.keys().next().value)
+    }
+    const clip=await clips.get(key)
+    if(ticket!==sequence||!volume)return
+    const node=ctx.createBufferSource()
+    node.buffer=clip
+    const level=gain(.0001)
+    node.connect(radio?filter('highpass',330,.6,filter('lowpass',4300,.8,level)):level)
+    level.gain.setTargetAtTime(radio?1.48:1.27,ctx.currentTime,.008)
+    const start=ctx.currentTime
+    voice={node,start,level,samples:clip.getChannelData(0),rate:clip.sampleRate}
+    node.onended=()=>{if(voice?.node===node)voice=null;node.disconnect();level.disconnect()}
+    node.start(start)
+  }catch{clips.delete(key)}
+}
+function mouth(){
+  if(!voice)return null
+  const {start,samples,rate}=voice
+  const n=Math.max(0,Math.floor((ctx.currentTime-start)*rate))
+  let sum=0
+  for(let i=n;i<Math.min(samples.length,n+1200);i+=4)sum+=samples[i]*samples[i]
+  return clamp(Math.sqrt(sum/300)*5.2-.04)
+}
+export const audio = { dialogue,stopDialogue,mouth,speaking:()=>!!voice,unlock, setVolume, ambience, shot, fx, rotor, engine };
