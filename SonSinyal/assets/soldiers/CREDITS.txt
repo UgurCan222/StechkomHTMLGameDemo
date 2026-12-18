@@ -1,0 +1,46 @@
+Son Sinyal · Asker modelleri / Soldier assets
+
+“Military tactical suit (LowPolyGameReady)” by DanlyVostok (1799danly)
+https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Changes for Son Sinyal include model reorientation and re-rigging, headset
+alignment, team colours, atlas packing, material adjustments, custom skinning,
+additional detail levels and a compact binary representation. Locomotion,
+aiming, reactions and physics are calculated in the game.
+
+“M4A1 Assault Rifle” by nisu
+https://opengameart.org/content/m4a1-assault-rifle
+Attachment elements from “Ultimate Guns” by Quaternius
+https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F
+Both dedicated to the public domain under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+The rifle was adapted for third-person use, merged and optimized.
+
+Intermediate GLB conversions
+https://github.com/cktang88/3d-fps
+https://github.com/AetherRadar/operation-steel-tide
+
+MIT License
+
+Copyright (c) 2026 Kwuang Tang
+Copyright (c) 2026 AetherRadar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

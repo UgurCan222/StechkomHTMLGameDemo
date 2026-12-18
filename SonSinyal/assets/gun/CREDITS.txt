@@ -1,0 +1,49 @@
+Son Sinyal — birinci şahıs modelleri / first-person asset credits
+
+The following 3D assets and textures are used under Creative Commons
+Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+"M4A1" by Firewarden3D (@Firewarden)
+https://sketchfab.com/3d-models/m4a1-40d8ef818c7549a896371cbb1f64fec6
+
+"Fps arms" by bumstrum (DJMaesen) — glove and sleeve mesh
+https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412
+
+"FPS AK-74m animations" by ccransh — arm skeleton and base rifle grip
+https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14
+
+"EoTech EXPS3-0 Holographic Weapon Sight Lowpoly" by valterjherson1
+https://sketchfab.com/3d-models/eotech-exps3-0-holographic-weapon-sight-lowpoly-45e4fcdfb1b34756ab9e866564a12f66
+
+Derived from CC BY asset adaptations (rigging, texture compression,
+AO baking, rescaling, fitting, removal of markings) by Kwuang Tang
+and contributors. Sources and credits
+https://github.com/cktang88/3d-fps/tree/main/public/assets/models/
+https://github.com/cktang88/3d-fps/blob/main/docs/FP_FRAMING.md
+
+Son Sinyal changes include selecting and repacking meshes and textures,
+removing animation tracks and morphs, reposing the skeleton, tuning materials,
+and adding custom reload, recoil, projected sight and flash effects in code.
+No endorsement by the original creators is implied.
+MIT License
+
+Copyright (c) 2026 Kwuang Tang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+

@@ -1,0 +1,22 @@
+Poly Haven textures, CC0 1.0 (https://polyhaven.com/license)
+
+Sunflowers (Pure Sky) by Sergej Majboroda and Jarod Guest, resized to 4K
+https://polyhaven.com/a/sunflowers_puresky
+Sand 03 — https://polyhaven.com/a/sand_03
+Leafy Grass — https://polyhaven.com/a/leafy_grass
+Palm Tree Bark — https://polyhaven.com/a/palm_tree_bark
+Seaside Rock — https://polyhaven.com/a/seaside_rock
+
+1K color and OpenGL normal maps recompressed for web delivery.
+Botanical textures for botany.webp and canopy.webp
+Diffuse and opacity maps by Rob Tuytel and Rico Cilliers, Poly Haven CC0.
+Fern 02 — https://polyhaven.com/a/fern_02
+Island Tree 01 — https://polyhaven.com/a/island_tree_01
+Pachira Aquatica 01 — https://polyhaven.com/a/pachira_aquatica_01
+Leaves were packed into an atlas and used to construct branch silhouettes.
+All vegetation geometry, wave patterns, islands and wildlife are generated in world.js.
+
+
+Outpost materials (Poly Haven CC0, 1K base color and OpenGL normal maps)
+Weathered Planks — https://polyhaven.com/a/weathered_planks
+Rusty Metal 02 — https://polyhaven.com/a/rusty_metal_02
